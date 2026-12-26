@@ -259,6 +259,20 @@ try {
             await page
               .getByText('Welcome back, Admin!', { exact: true })
               .waitFor();
+          if (path === '/artist/verification' && width === 390) {
+            const proof = page.getByLabel('Upload Identity & Studio Proof');
+            await proof.waitFor();
+            for (const mobileWidth of [320, 390]) {
+              await page.setViewportSize({ width: mobileWidth, height: 844 });
+              const fits = await proof.evaluate((input) => {
+                const bounds = input.getBoundingClientRect();
+                const card = input.parentElement.getBoundingClientRect();
+                return bounds.left >= card.left && bounds.right <= card.right &&
+                  document.documentElement.scrollWidth <= window.innerWidth;
+              });
+              assert.ok(fits, 'Verification upload exceeds its container at ' + mobileWidth);
+            }
+          }
           const state = await page.evaluate(() => [
             location.pathname,
             document.querySelector('h1')?.innerText,

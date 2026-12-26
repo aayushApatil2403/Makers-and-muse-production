@@ -58,14 +58,23 @@ export function ArtistVerificationPage() {
         <StatusBadge status={status} />
       </div>
 
-      <div className="mm-card p-6 space-y-5">
-        <div className="rounded-2xl bg-cream/70 border border-dashed border-sand p-6 text-center space-y-2">
+      <div className="mm-card p-4 sm:p-6 space-y-5">
+        <div className="rounded-2xl bg-cream/70 border border-dashed border-sand p-3 sm:p-6 text-center space-y-2">
           <UploadCloud className="w-8 h-8 text-gold mx-auto" />
-          <p className="text-sm font-semibold text-brown-dark">Upload Identity &amp; Studio Proof</p>
-          <p>JPEG, PNG or WebP up to 5 MB</p>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setFile(e.target.files[0])}/>
+          <label htmlFor="verification-proof" className="block text-sm font-semibold text-brown-dark">
+            Upload Identity &amp; Studio Proof
+          </label>
+          <p id="verification-formats">JPEG, PNG or WebP up to 5 MB</p>
+          <input
+            id="verification-proof"
+            aria-describedby="verification-formats"
+            className="block w-full min-w-0 max-w-full text-sm"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files[0])}
+          />
         </div>
-        <button disabled={!file||busy} onClick={submit} className="mm-btn-primary">
+        <button disabled={!file||busy} onClick={submit} className="mm-btn-primary max-w-full w-full sm:w-auto">
           <ShieldCheck className="w-4 h-4"/> Submit Verification Request
         </button>
       </div>
