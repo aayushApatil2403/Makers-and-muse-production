@@ -19,4 +19,4 @@ Start with [progress](docs/PROGRESS.md), [setup](docs/FIREBASE_SETUP.md), [API](
 
 With the development services stopped, run `npm ci --prefix tests/browser` once, then `npm run test:browser` and `npm run test:checkout` separately. See [verification coverage](docs/TESTING.md) and [remaining tasks and external configuration](docs/REMAINING_TASKS.md). Push is disabled by default. Local upload bytes live only in the API process.
 
-For the same checks as [GitHub Actions](docs/GITHUB-ACTIONS.md), install both lockfiles and run `npm run ci`. Production release is disabled in the workflow.
+For the same checks as [GitHub Actions](docs/GITHUB-ACTIONS.md), install both lockfiles and run `npm run ci`. Deployment is opt-in. Follow the linked setup guide to test the API, verify Hosting and enable automatic releases from main.
