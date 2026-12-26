@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Production is locked. Leave blank to run checks
+        description: Leave blank for CI or enter CHECK_AWS to also verify AWS identity. Deployment is locked.
         type: string
         required: false
 permissions:
@@ -43,6 +43,34 @@ jobs:
       - name: Compile API once, run all suites and build the frontend once
         run: npm run ci
       - run: test -s dist/index.html && test -s server/build/main.js
+
+  aws-check:
+    name: Verify AWS identity only
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release == 'CHECK_AWS'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: mam-check-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          inline-session-policy: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"sts:GetCallerIdentity","Resource":"*"}]}'
+      - name: Confirm the deployment role
+        env:
+          EXPECTED_ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -eu
+          expected="${EXPECTED_ROLE/:iam:/:sts:}"
+          expected="${expected/:role\//:assumed-role/}/mam-check-$GITHUB_RUN_ID"
+          actual=$(aws sts get-caller-identity --query Arn --output text)
+          test "$actual" = "$expected"
+          echo "AWS identity verified"
 
   release:
     name: Publish confirmed main release
