@@ -1,0 +1,7 @@
+# Cost controls
+
+Local emulators avoid production database and SMS use. Real Firebase verification SMS requires a billing-enabled plan and can incur per-message charges. Review [Authentication limits](https://firebase.google.com/docs/auth/limits) and [Firebase prices](https://firebase.google.com/pricing) before activation. Firestore's eligible free database has daily allowances of 50,000 reads, 20,000 writes and 20,000 deletes, with 1 GiB storage. Check [quotas](https://firebase.google.com/docs/firestore/quotas) before budgeting. Index reads, listeners, backups, network transfer and Hosting bandwidth can add costs.
+
+Set a monthly budget in Google Cloud Billing under Budgets & alerts filtered to the project. Add actual and forecast notifications at 50%, 80% and 100%. Add team recipients and verify delivery. In AWS Billing and Cost Management open Budgets, choose a monthly cost budget, include EC2, EBS, S3 and transfer, and configure the same notices. Track credit expiry and actual usage separately. Alerts do not cap spending.
+
+Review [AWS account benefits](https://aws.amazon.com/free/). Running compute, public IPv4, retained volumes, snapshots, object storage, requests, logs and outbound bandwidth may cost money even in testing. Check remaining credits weekly. Eligible charges may become payable at standard rates after benefits end depending on account plan. Stop unused development compute and separately review retained resources before authorizing deletion.

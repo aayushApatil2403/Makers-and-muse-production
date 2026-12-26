@@ -1,0 +1,2 @@
+# Working in Makers & Muse
+Preserve the existing React design. Use Node, Express, TypeScript, Firebase Auth and Firestore. Keep authorization and integer-paise calculations in the API. Keep all money movement manual. Never auto-approve UTRs, trust browser roles or import localStorage demo records. Run tests on demo-mam only. Keep credentials outside Git and Vite. Never deploy, change live infrastructure, activate paid services, send real SMS or perform destructive migration without approval. Update docs/PROGRESS.md after changes. Run npm test and npm run build.
