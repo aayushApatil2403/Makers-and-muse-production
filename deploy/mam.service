@@ -1,0 +1,15 @@
+[Unit]
+Description=Makers and Muse API
+After=network-online.target
+[Service]
+User=mam
+WorkingDirectory=/opt/mam
+EnvironmentFile=/etc/mam/api.env
+ExecStart=/usr/bin/node server/build/main.js
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

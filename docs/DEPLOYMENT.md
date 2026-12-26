@@ -1,0 +1,7 @@
+# Deployment preparation
+
+Do not deploy this integration build. After release approval, build from a reviewed commit in CI with npm ci, npm test, npm run build:api and npm run build. Ship only dist to Firebase Hosting. Hosting serves index.html for client routes. The API runs separately on EC2.
+
+On Ubuntu create an unprivileged mam service user. Install production dependencies from the lockfile and copy server/build into /opt/mam. Keep a root-controlled environment file at /etc/mam/api.env with NODE_ENV=production, exact WEB_ORIGIN, project ID, region and bucket. Install the templates under deploy only after replacing placeholders. Validate Nginx with nginx -t. Use systemctl daemon-reload after unit changes. Once approved, systemctl start mam runs the API. Check systemctl status mam and journalctl -u mam for startup errors. Check the health endpoint locally before permitting traffic. Keep the previous release for rollback.
+
+Add the frontend domain in Firebase Hosting and copy its verification and routing records into Hostinger DNS exactly as supplied. Preserve existing mail records. Point a separate api subdomain at the reviewed EC2 endpoint. Obtain a trusted certificate, enable renewal and test HTTPS and origin restrictions. Check Firebase authorized domains, callback URLs and Vite API origin. Never expose emulator ports. Roll back both bundles together if login, checkout or authorization smoke tests fail.

@@ -1,0 +1,51 @@
+{
+  "name": "makers-and-muse",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "api": "npm run build:api && node server/build/main.js",
+    "test": "npm run build:api && npm run ci:api",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:api": "tsc -p server",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-mam",
+    "test:browser": "npm run build:api && npm run ci:browser",
+    "test:checkout": "npm run build:api && npm run ci:checkout",
+    "ci:api": "firebase emulators:exec --only auth,firestore --project demo-mam \"node --test server/*.test.js server/legacy/*.test.js\"",
+    "ci:browser": "firebase emulators:exec --only auth,firestore --project demo-mam \"node tests/browser/smoke.mjs\"",
+    "ci:checkout": "firebase emulators:exec --only auth,firestore --project demo-mam \"node tests/browser/smoke.mjs --checkout\"",
+    "ci": "npm run build:api && npm run ci:api && npm run ci:browser && npm run ci:checkout && npm run build"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "helmet": "^9.0.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.8",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "firebase-tools": "^16.0.1",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^7.1.2",
+    "vite": "^6.0.5"
+  }
+}

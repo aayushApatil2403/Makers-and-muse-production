@@ -1,0 +1,13 @@
+schemaVersion: '2.2'
+description: Install a verified MAM API package on the designated host
+parameters:
+  Digest:
+    type: String
+    allowedPattern: '^[a-f0-9]{64}$'
+mainSteps:
+  - action: aws:runShellScript
+    name: updateAPI
+    inputs:
+      timeoutSeconds: '480'
+      runCommand:
+        - '/usr/local/sbin/mam-install "{{ Digest }}"'

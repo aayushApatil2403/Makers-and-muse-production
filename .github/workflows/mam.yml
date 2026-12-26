@@ -1,0 +1,121 @@
+name: MAM checks and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Production is locked. Leave blank to run checks
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  checks:
+    name: Marketplace checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: mam-checks-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/browser/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm ci
+      - run: npm ci --prefix tests/browser
+      - name: Confirm isolated test configuration
+        run: |
+          node -e "const s=require('./package.json').scripts; for(const name of ['ci:api','ci:browser','ci:checkout']) if(!s[name].includes('--project demo-mam ')) throw Error('Expected demo-mam for '+name)"
+      - name: Compile API once, run all suites and build the frontend once
+        run: npm run ci
+      - run: test -s dist/index.html && test -s server/build/main.js
+
+  release:
+    name: Publish confirmed main release
+    needs: checks
+    # Locked until infrastructure, repository permissions and rollback are verified.
+    if: false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release == 'DEPLOY' && vars.MAM_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+    concurrency:
+      group: mam-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      RELEASE_BUCKET: ${{ vars.RELEASE_BUCKET }}
+      INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
+      VITE_API_URL: ${{ vars.VITE_API_URL }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+      VITE_FIREBASE_SENDER_ID: ${{ vars.VITE_FIREBASE_SENDER_ID }}
+      VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
+      VITE_ENABLE_PUSH: ${{ vars.VITE_ENABLE_PUSH }}
+      VITE_LOCAL_ONLY: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify settings and package this commit
+        run: |
+          set -eu
+          for key in AWS_REGION RELEASE_BUCKET INSTANCE VITE_API_URL VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_APP_ID VITE_FIREBASE_SENDER_ID; do
+            test -n "${!key}" || { echo "Missing $key"; exit 1; }
+          done
+          [[ "$VITE_API_URL" =~ ^https://[A-Za-z0-9.-]+$ && "$VITE_FIREBASE_PROJECT_ID" != demo-* ]]
+          if [[ "$VITE_ENABLE_PUSH" == true ]]; then test -n "$VITE_FIREBASE_VAPID_KEY"; fi
+          npm ci
+          npm run build:api
+          npm run build
+          test -s dist/index.html && test -s server/build/main.js
+          tar -czf "$RUNNER_TEMP/api.tgz" package.json package-lock.json server/build
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_HOSTING_SERVICE_ACCOUNT }}
+          project_id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Release API and check health
+        run: |
+          set -eu
+          digest=$(sha256sum "$RUNNER_TEMP/api.tgz" | cut -d' ' -f1)
+          aws s3 cp "$RUNNER_TEMP/api.tgz" "s3://$RELEASE_BUCKET/mam/$digest.tgz" --only-show-errors
+          command_id=$(aws ssm send-command --document-name MAM-InstallRelease --instance-ids "$INSTANCE" --parameters "Digest=$digest" --query Command.CommandId --output text)
+          for n in {1..60}; do
+            state=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Unknown)
+            case "$state" in
+              Success) break ;;
+              Failed|TimedOut|Cancelled|Cancelling) echo "SSM $state"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          test "$state" = Success
+          curl -fsS --max-time 15 "$VITE_API_URL/api/v1/health" | jq -e '.ok == true'
+      - name: Publish Hosting only
+        run: ./node_modules/.bin/firebase deploy --only hosting --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive

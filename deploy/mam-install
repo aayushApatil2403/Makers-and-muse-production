@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+digest=${1:-}
+[[ $digest =~ ^[a-f0-9]{64}$ ]] || exit 2
+bucket=$(cat /etc/mam/release-bucket)
+base=/opt/mam-releases
+install -d -o root -g root -m 755 "$base"
+exec 9>/run/mam-deploy.lock
+flock -n 9
+[[ ! -e /opt/mam || -L /opt/mam ]] || { echo 'Existing /opt/mam must be migrated manually'; exit 1; }
+old=$(readlink -f /opt/mam || true)
+dir=$(mktemp -d "$base/$digest.XXXXXXXX")
+aws s3 cp "s3://$bucket/mam/$digest.tgz" "$dir/api.tgz" --only-show-errors
+echo "$digest  $dir/api.tgz" | sha256sum -c -
+chown mam:mam "$dir"
+cd "$dir"
+runuser -u mam -- tar --no-same-owner -xzf api.tgz
+runuser -u mam -- npm ci --omit=dev --ignore-scripts --no-audit --cache "$dir/.npm"
+test -s server/build/main.js
+runuser -u mam -- node -e "require('sharp')"
+switch_release() {
+  ln -s "$1" "$base/next-$$" || return 1
+  mv -Tf "$base/next-$$" /opt/mam || return 1
+  systemctl restart mam.service
+}
+if switch_release "$dir" && curl --retry 8 --retry-delay 2 --retry-connrefused --max-time 4 -fsS http://127.0.0.1:3001/api/v1/health | jq -e '.ok == true'; then
+  echo "Active release $dir, previous $old"
+  exit 0
+fi
+if [[ -d "$old" && "$old" != /opt/mam ]]; then
+  switch_release "$old"
+else
+  systemctl stop mam.service
+fi
+exit 1
