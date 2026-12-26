@@ -1,5 +1,7 @@
 # Implementation report
 
+Added opt-in delivery from main with manual API-only and full release checks. Activation, HTTPS and live verification remain pending. See [deployment instructions](GITHUB-ACTIONS.md).
+
 The workspace is an integration build. No cloud resources, credentials, domains, SMS services or payments were activated.
 
 | Phase | Implemented | Remaining |

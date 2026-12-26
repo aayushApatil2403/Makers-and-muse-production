@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: Leave blank for CI or enter CHECK_AWS to also verify AWS identity. Deployment is locked.
+        description: Blank runs checks only. CHECK_AWS tests access. DEPLOY_DEV_API installs the API. DEPLOY releases both.
         type: string
         required: false
 permissions:
@@ -21,17 +21,17 @@ jobs:
       group: mam-checks-${{ github.event_name }}-${{ github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: |
             package-lock.json
             tests/browser/package-lock.json
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '25'
@@ -73,10 +73,15 @@ jobs:
           echo "AWS identity verified"
 
   release:
-    name: Publish confirmed main release
+    name: Install API and optionally publish Hosting
     needs: checks
-    # Locked until infrastructure, repository permissions and rollback are verified.
-    if: false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release == 'DEPLOY' && vars.MAM_RELEASE_ENABLED == 'true'
+    # Repository switches default to off. Never grant a pull request cloud credentials.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.release == 'DEPLOY_DEV_API' && vars.MAM_DEV_API_ENABLED == 'true') ||
+      (vars.MAM_RELEASE_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.release == 'DEPLOY') ||
+      (github.event_name == 'push' && vars.MAM_AUTO_DEPLOY == 'true'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production
@@ -87,6 +92,8 @@ jobs:
       contents: read
       id-token: write
     env:
+      FULL_RELEASE: ${{ github.event_name == 'push' || inputs.release == 'DEPLOY' }}
+      ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
       AWS_REGION: ${{ vars.AWS_REGION }}
       RELEASE_BUCKET: ${{ vars.RELEASE_BUCKET }}
       INSTANCE: ${{ vars.EC2_INSTANCE_ID }}
@@ -100,50 +107,86 @@ jobs:
       VITE_ENABLE_PUSH: ${{ vars.VITE_ENABLE_PUSH }}
       VITE_LOCAL_ONLY: 'false'
     steps:
-      - uses: actions/checkout@v6
+      - name: Check the dev targets and current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$AWS_REGION" = ap-south-1
+          test "$RELEASE_BUCKET" = makers-and-muse-dev-releases
+          test "$INSTANCE" = i-0b6c148d974d15c54
+          test "$ROLE" = arn:aws:iam::117837574076:role/MAM-GitHub-Deploy-Role
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Verify settings and package this commit
+      - name: Build the API from the checked commit
+        run: |
+          npm ci --ignore-scripts
+          npm run build:api
+          test -s server/build/main.js
+          tar -czf "$RUNNER_TEMP/api.tgz" package.json package-lock.json server/build
+      - name: Validate and build Hosting before changing EC2
+        if: env.FULL_RELEASE == 'true'
+        env:
+          PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+          HOSTING_ACCOUNT: ${{ vars.GCP_HOSTING_SERVICE_ACCOUNT }}
         run: |
           set -eu
-          for key in AWS_REGION RELEASE_BUCKET INSTANCE VITE_API_URL VITE_FIREBASE_PROJECT_ID VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_APP_ID VITE_FIREBASE_SENDER_ID; do
+          for key in PROVIDER HOSTING_ACCOUNT VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN VITE_FIREBASE_APP_ID VITE_FIREBASE_SENDER_ID; do
             test -n "${!key}" || { echo "Missing $key"; exit 1; }
           done
-          [[ "$VITE_API_URL" =~ ^https://[A-Za-z0-9.-]+$ && "$VITE_FIREBASE_PROJECT_ID" != demo-* ]]
+          test "$VITE_API_URL" = https://api.makersandmuse.com
+          test "$VITE_FIREBASE_PROJECT_ID" = makers-and-muse-dev
           if [[ "$VITE_ENABLE_PUSH" == true ]]; then test -n "$VITE_FIREBASE_VAPID_KEY"; fi
-          npm ci
-          npm run build:api
           npm run build
-          test -s dist/index.html && test -s server/build/main.js
-          tar -czf "$RUNNER_TEMP/api.tgz" package.json package-lock.json server/build
-      - uses: google-github-actions/auth@v3
+          test -s dist/index.html
+          curl -fsS --max-time 15 "$VITE_API_URL/nginx-health" | grep -Fx 'MAM NGINX READY'
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: mam-dev-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+      - name: Upload API and wait for the installer local health check
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/api.tgz"
+          test -s "$file"
+          digest=$(sha256sum "$file" | cut -d' ' -f1)
+          aws s3api put-object --bucket "$RELEASE_BUCKET" --key "mam/$digest.tgz" --body "$file" >/dev/null
+          id=$(aws ssm send-command --document-name MAM-InstallRelease --document-version 1 --instance-ids "$INSTANCE" --parameters "Digest=$digest" --timeout-seconds 90 --query Command.CommandId --output text)
+          echo "SSM command $id for release $digest"
+          for n in {1..60}; do
+            state=$(aws ssm get-command-invocation --command-id "$id" --instance-id "$INSTANCE" --query Status --output text 2>&1) || {
+              if [[ "$state" == *InvocationDoesNotExist* ]]; then sleep 10; continue; fi
+              echo "$state" >&2
+              exit 1
+            }
+            case "$state" in
+              Success) echo "EC2 installer and local API health check passed"; exit 0 ;;
+              Pending|InProgress|Delayed) sleep 10 ;;
+              *) echo "SSM status $state"; exit 1 ;;
+            esac
+          done
+          echo "Check SSM command status before retrying"
+          exit 1
+      - name: Check public API over HTTPS
+        if: env.FULL_RELEASE == 'true'
+        run: |
+          set -eo pipefail
+          curl -fsS --retry 3 --max-time 15 "$VITE_API_URL/api/v1/health" | jq -e '.ok == true'
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        if: env.FULL_RELEASE == 'true'
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_HOSTING_SERVICE_ACCOUNT }}
           project_id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-      - uses: aws-actions/configure-aws-credentials@v5
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-      - name: Release API and check health
-        run: |
-          set -eu
-          digest=$(sha256sum "$RUNNER_TEMP/api.tgz" | cut -d' ' -f1)
-          aws s3 cp "$RUNNER_TEMP/api.tgz" "s3://$RELEASE_BUCKET/mam/$digest.tgz" --only-show-errors
-          command_id=$(aws ssm send-command --document-name MAM-InstallRelease --instance-ids "$INSTANCE" --parameters "Digest=$digest" --query Command.CommandId --output text)
-          for n in {1..60}; do
-            state=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Unknown)
-            case "$state" in
-              Success) break ;;
-              Failed|TimedOut|Cancelled|Cancelling) echo "SSM $state"; exit 1 ;;
-            esac
-            sleep 10
-          done
-          test "$state" = Success
-          curl -fsS --max-time 15 "$VITE_API_URL/api/v1/health" | jq -e '.ok == true'
       - name: Publish Hosting only
+        if: env.FULL_RELEASE == 'true'
         run: ./node_modules/.bin/firebase deploy --only hosting --project "$VITE_FIREBASE_PROJECT_ID" --non-interactive
