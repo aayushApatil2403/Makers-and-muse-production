@@ -44,3 +44,7 @@ Local builds and all four npm test cases passed. See TESTING.md for browser chec
 ## GitHub Actions integration
 
 The pipeline runs the Firebase and browser tests with a single TypeScript compilation and a single frontend build. It includes the legacy in-memory test and verifies both build outputs. Deployment is locked in source, including manual dispatch. See [GitHub Actions](GITHUB-ACTIONS.md) for infrastructure prerequisites and recovery steps. Confirm the current main branch has no overlapping frontend workflow before merging.
+
+## Mobile verification follow-up
+
+The hosted Chromium run flagged horizontal overflow at 390 px on the artist verification screen. The native file picker now fits its card, uses an associated label and references its format guidance. The browser test checks both the picker bounds and the full page at 320 and 390 px, in addition to the existing route sweep.
