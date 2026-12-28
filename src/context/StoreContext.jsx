@@ -67,9 +67,7 @@ function AccountStore({ user, children }) {
         }));
         setArtists(profiles);
         setProducts(catalog);
-        setCategories(
-          names.length ? names : [...new Set(catalog.map((p) => p.category))],
-        );
+        setCategories(names);
         const guest = JSON.parse(
           sessionStorage.getItem('mam_guest_cart') || '[]',
         );
@@ -485,7 +483,8 @@ function AccountStore({ user, children }) {
         setAppliedCoupon,
         commissionRate,
         setCommissionRate,
-        categories,
+        categories: categories.length ? categories : [...new Set(products.map(p => p.category))],
+        configuredCategories: categories,
         setCategories,
         toast,
         showToast,

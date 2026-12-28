@@ -67,3 +67,6 @@ Customers and artists can finish signup with a verified email without SMS. Exist
 
 ## Artist application review
 An artist account can exist before seller approval. The verification page accepts a private description, 1–3 private artwork samples and separate proof. Unapproved artists must add artwork before review. Existing applications can use a saved biography and reuse their proof. Only a pending application can be approved, with a revision check to prevent stale decisions. The public artist list is separate from the paged admin queue.
+
+## Explore categories
+Show the six homepage choices for browsing and listing until admins configure categories. Include approved product categories in Explore. The Category button expands and collapses choices. Apply Filters keeps multiple choices in the URL and Reset removes them. Covered by desktop and mobile browser tests.
