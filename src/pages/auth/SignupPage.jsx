@@ -18,7 +18,6 @@ export default function SignupPage() {
   const [form, setForm] = useState({
     fullName: '',
     email: '',
-    phone: '',
     password: '',
     confirmPassword: '',
     role: 'customer',
@@ -112,28 +111,16 @@ export default function SignupPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div>
-              <label className="mm-label">Full Name</label>
-              <input
-                required
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                placeholder="Your full name"
-                className="mm-input"
-              />
-            </div>
-            <div>
-              <label className="mm-label">Mobile Number</label>
-              <input
-                required
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="10-digit mobile"
-                className="mm-input"
-              />
-            </div>
+          <div>
+            <label className="mm-label" htmlFor="signup-name">Full Name</label>
+            <input
+              id="signup-name"
+              required
+              value={form.fullName}
+              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              placeholder="Your full name"
+              className="mm-input"
+            />
           </div>
 
           <div>

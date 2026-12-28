@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, KeyRound, Smartphone } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, KeyRound } from 'lucide-react';
 import BrandLogo from '../../components/common/BrandLogo';
 import {
   BotanicalCornerLeft,
@@ -20,8 +20,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [remember, setRemember] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
 
   const routeAfterLogin = (r) => {

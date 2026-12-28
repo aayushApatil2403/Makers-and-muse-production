@@ -96,15 +96,18 @@ api.use(async (req, res, next) => {
   const record = (await ref.get()).data();
   check(!record?.suspended);
   const operator = record?.authMode === 'google-totp';
-  const phone = operator ? null : account.phoneNumber;
+  const phone = operator ? null : account.phoneNumber ?? null;
   if (operator) {
     check(googleOperator(identity, account, record) && record?.phone === null);
   } else {
-    check(
-      phone && account.providerData.some(p => p.providerId === 'phone' && p.uid === phone),
-      403,
-      'Link a verified phone first.',
-    );
+    // Only ordinary marketplace accounts can register without a linked phone.
+    if (!record) {
+      check(!identity.operatorSetup && !account.customClaims?.operatorSetup);
+      check(!identity.admin && !account.customClaims?.admin);
+    }
+    if (phone !== null || record?.role === 'admin') {
+      check(phone && account.providerData.some(p => p.providerId === 'phone' && p.uid === phone));
+    }
     if (record?.role === 'admin')
       check(identity.admin === true && identity.firebase.sign_in_second_factor === 'totp');
   }
