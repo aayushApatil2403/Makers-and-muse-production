@@ -7,7 +7,7 @@
     "api": "npm run build:api && node server/build/main.js",
     "test": "npm run build:api && npm run ci:api",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-seo.mjs",
     "preview": "vite preview",
     "build:api": "tsc -p server",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-mam",

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import RouteMetadata from './components/RouteMetadata';
 import Notifications from './components/common/Notifications';
 const FinancePage = React.lazy(() => import('./pages/admin/FinancePage'));
 const PaymentsPage = React.lazy(() => import('./pages/admin/PaymentsPage'));
@@ -192,6 +193,7 @@ export default function App() {
       <CookieProvider>
         <AuthProvider>
           <StoreProvider>
+            <RouteMetadata />
             <PortalLoader />
             <React.Suspense
               fallback={
@@ -209,7 +211,7 @@ export default function App() {
                 <Route element={<CustomerLayout />}>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/explore" element={<ExplorePage />} />
-                  <Route path="/product/:id" element={<ProductDetailsPage />} />
+                  <Route path="/product/:id/:slug?" element={<ProductDetailsPage />} />
                   <Route path="/artists" element={<ArtistsPage />} />
                   <Route path="/artists/:id" element={<ArtistProfilePage />} />
                   <Route path="/wishlist" element={<WishlistPage />} />

@@ -5,13 +5,18 @@
   },
   "hosting": {
     "public": "dist",
+    "cleanUrls": true,
     "rewrites": [
       {
         "source": "**",
-        "destination": "/index.html"
+        "destination": "/app.html"
       }
     ],
     "headers": [
+      {
+        "source": "/{admin,artist,account,cart,checkout,wishlist,login,signup,orders,notifications,messages,moodboard,gift-box,app}{,/**}",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      },
       {
         "source": "/assets/**/*.@(js|css)",
         "headers": [

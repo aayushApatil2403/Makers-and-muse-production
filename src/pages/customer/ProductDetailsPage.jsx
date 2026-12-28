@@ -104,6 +104,9 @@ export default function ProductDetailsPage() {
           {/* Pricing */}
           <div className="flex items-baseline gap-3">
             <span className="font-serif text-4xl font-semibold text-brown-dark">{formatCurrency(product.price)}</span>
+            {typeof product.inStock === 'boolean' && (
+              <span className="text-sm">{product.inStock ? 'In stock' : 'Out of stock'}</span>
+            )}
             {product.originalPrice > product.price && (
               <>
                 <span className="text-base text-ink-muted line-through">{formatCurrency(product.originalPrice)}</span>

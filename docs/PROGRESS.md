@@ -54,3 +54,10 @@ The hosted Chromium run flagged horizontal overflow at 390 px on the artist veri
 ## Dedicated Google administrator sign-in
 
 Added restricted enrollment invitations and explicit administrator provisioning for Google accounts with Firebase TOTP. Deployment alone grants no privileges. Identity Platform setup, TOTP activation, approval, enrollment, recovery testing and live acceptance are separate steps. Existing customers, artists and phone-based operators keep their current login requirements.
+
+## Marketplace discovery
+
+- Run npm run build to generate robots.txt, sitemap.xml, responsive hero images and public HTML previews. Firebase Hosting uses clean URLs and app.html for SPA fallbacks. Keep the same deployment command.
+- Production builds query only the unauthenticated public product and artist feeds, matching the first 40 results shown by the store for each. No signed image links are copied. Uploads use the brand preview image. With no API or during demo builds the four core URLs are still generated.
+- Prices and availability use the current public catalog after React loads. The API reads one inventory document per listed item, returning only a boolean for availability. Static previews and sitemap entries refresh on each Hosting build. Rebuild after catalog changes, especially removals.
+- After deployment verify the domain in Search Console, submit https://makersandmuse.com/sitemap.xml and inspect the homepage and an approved product. Private route noindex rules supplement existing access controls.
