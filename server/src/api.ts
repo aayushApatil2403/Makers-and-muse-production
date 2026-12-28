@@ -1,3 +1,4 @@
+import { googleOperator } from './operator.js';
 import { notifications } from './notifications.js';
 import { storage, imageUrl, showProduct } from './storage.js';
 import { messages } from './messages.js';
@@ -85,23 +86,22 @@ api.use(async (req, res, next) => {
     403,
     'Verify your email and refresh.',
   );
-  const phone = account.phoneNumber;
-  check(
-    phone &&
-      account.providerData.some(
-        (p) => p.providerId === 'phone' && p.uid === phone,
-      ),
-    403,
-    'Link a verified phone first.',
-  );
   const ref = db.collection('users').doc(identity.uid);
   const record = (await ref.get()).data();
   check(!record?.suspended);
-  if (record?.role === 'admin')
+  const operator = record?.authMode === 'google-totp';
+  const phone = operator ? null : account.phoneNumber;
+  if (operator) {
+    check(googleOperator(identity, account, record) && record?.phone === null);
+  } else {
     check(
-      identity.admin === true &&
-        identity.firebase.sign_in_second_factor === 'totp',
+      phone && account.providerData.some(p => p.providerId === 'phone' && p.uid === phone),
+      403,
+      'Link a verified phone first.',
     );
+    if (record?.role === 'admin')
+      check(identity.admin === true && identity.firebase.sign_in_second_factor === 'totp');
+  }
   res.locals.expires = identity.exp * 1000;
   res.locals.actor = {
     uid: identity.uid,

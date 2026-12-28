@@ -50,3 +50,7 @@ The pipeline runs the Firebase and browser tests with a single TypeScript compil
 ## Mobile verification follow-up
 
 The hosted Chromium run flagged horizontal overflow at 390 px on the artist verification screen. The native file picker now fits its card, uses an associated label and references its format guidance. The browser test checks both the picker bounds and the full page at 320 and 390 px, in addition to the existing route sweep.
+
+## Dedicated Google administrator sign-in
+
+Added restricted enrollment invitations and explicit administrator provisioning for Google accounts with Firebase TOTP. Deployment alone grants no privileges. Identity Platform setup, TOTP activation, approval, enrollment, recovery testing and live acceptance are separate steps. Existing customers, artists and phone-based operators keep their current login requirements.
