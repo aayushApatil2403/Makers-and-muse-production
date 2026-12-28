@@ -142,6 +142,11 @@ export function AdminArtistsPage() {
               <strong>Artist description</strong>
               <p className="whitespace-pre-wrap break-words">{a.description || 'Awaiting description'}</p>
               {a.journey && <p className="break-words"><strong>Creative journey</strong> {a.journey}</p>}
+              <strong className="block">Artwork samples</strong>
+              {a.artwork?.length ? a.artwork.map((image, index) => (
+                <div key={image}>Artwork {index + 1}<PrivateImage id={image} /></div>
+              )) : <p>Awaiting artwork</p>}
+              <strong className="block">Verification proof</strong>
               {a.file ? <PrivateImage key={a.file} id={a.file}/> : <p>Awaiting verification image</p>}
             </div>
             {a.verificationStatus === 'Pending' && (

@@ -38,6 +38,7 @@ export function ArtistVerificationPage() {
   const { showToast } = useStore();
   const [file,setFile]=useState();
   const [busy,setBusy]=useState(false);
+  const [samples, setSamples] = useState([]);
   const [profile, setProfile] = useState(null);
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
@@ -51,9 +52,14 @@ export function ArtistVerificationPage() {
     setBusy(true);
     setError('');
     try {
+      if (samples.length > 3) throw Error('Choose up to three artwork images.');
+      if (file && samples.some(image => image.name === file.name && image.size === file.size && image.lastModified === file.lastModified))
+        throw Error('Choose a different image for studio proof and artwork.');
+      const artwork = samples.length ? [] : profile.artwork;
+      for (const image of samples) artwork.push(await upload(image, 'verification'));
       const proof = file ? await upload(file, 'verification') : profile.proof;
-      await api('/artist/verification', { file: proof, description: description.trim() });
-      setProfile({ ...profile, proof, status: 'Pending' });
+      await api('/artist/verification', { file: proof, artwork, description: description.trim() });
+      setProfile({ ...profile, proof, artwork, status: 'Pending' });
       showToast('Verification submitted');
     } catch (e) {
       setError(e.message);
@@ -77,17 +83,27 @@ export function ArtistVerificationPage() {
       {status === 'Approved' ? <p>Your application was approved. You can list products.</p>
         : status === 'Pending' ? (
           <div className="mm-card p-5 space-y-2">
-            <p role="status">Application submitted. An admin will review your description and proof.</p>
+            <p role="status">Application submitted. An admin will review your description, artwork and proof.</p>
             <p className="whitespace-pre-wrap break-words">{description}</p>
           </div>
         ) : (
       <div className="mm-card p-4 sm:p-6 space-y-5">
-        {status === 'Rejected' && <p>Review your description and proof, then submit again.</p>}
+        {status === 'Rejected' && <p>Review your description, artwork and proof, then submit again.</p>}
         <label className="block text-sm font-semibold" htmlFor="artist-description">Artist description</label>
         <p className="text-sm">Tell the reviewer what you make, the materials you use and how you create your work. This submission stays private.</p>
         <textarea id="artist-description" required maxLength={1000} rows={5} className="mm-input"
           value={description} disabled={busy} onChange={e => setDescription(e.target.value)} />
         <p className="text-xs">{description.length}/1000 characters</p>
+        <div className="rounded-2xl bg-cream/70 border border-dashed border-sand p-3 sm:p-6 space-y-2">
+          <label className="block text-sm font-semibold" htmlFor="artwork-samples">Artwork samples (required)</label>
+          <p id="artwork-help">Choose 1–3 photos of your own finished work for private review. JPEG, PNG or WebP, up to 5 MB each.</p>
+          <input id="artwork-samples" type="file" multiple required={!profile.artwork?.length}
+            aria-describedby="artwork-help" className="block w-full min-w-0 max-w-full text-sm"
+            accept="image/jpeg,image/png,image/webp" disabled={busy}
+            onChange={e => setSamples(Array.from(e.target.files))} />
+          {samples.length > 3 && <p role="alert">Choose at most three images.</p>}
+          {!!profile.artwork?.length && <p>Existing samples will be kept unless you choose replacements.</p>}
+        </div>
         {profile.proof && <p>Your existing proof will be reused unless you choose another image.</p>}
         <div className="rounded-2xl bg-cream/70 border border-dashed border-sand p-3 sm:p-6 text-center space-y-2">
           <UploadCloud className="w-8 h-8 text-gold mx-auto" />
@@ -104,7 +120,7 @@ export function ArtistVerificationPage() {
             onChange={(e) => setFile(e.target.files[0])}
           />
         </div>
-        <button disabled={!description.trim() || (!file && !profile.proof) || busy} onClick={submit} className="mm-btn-primary max-w-full w-full sm:w-auto">
+        <button disabled={samples.length > 3 || (!samples.length && !profile.artwork?.length) || !description.trim() || (!file && !profile.proof) || busy} onClick={submit} className="mm-btn-primary max-w-full w-full sm:w-auto">
           <ShieldCheck className="w-4 h-4"/> Submit Verification Request
         </button>
       </div>)}
