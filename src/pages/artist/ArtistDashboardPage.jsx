@@ -1,3 +1,4 @@
+import { api } from '../../config/firebase';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Package, ShoppingBag, Clock, Wallet, PlusCircle, ArrowRight, Sparkles } from 'lucide-react';
@@ -8,6 +9,10 @@ import StatusBadge from '../../components/common/StatusBadge';
 export default function ArtistDashboardPage() {
   const { products, orders, customRequests, reloadOrders,showToast } = useStore();
   React.useEffect(()=>{reloadOrders().catch(e=>showToast(e.message,'neutral'))},[]);
+  const [status, setStatus] = React.useState('');
+  React.useEffect(() => {
+    api('/artist/profile').then(p => setStatus(p.status)).catch(e => showToast(e.message, 'neutral'));
+  }, []);
   const totalSales = orders.reduce((s, o) => s + o.subtotal, 0);
   const netEarnings = totalSales-orders.flatMap(o=>o.items).reduce((n,i)=>n+i.commission,0)/100;
   const pendingOrders = orders.filter((o) => o.status === 'Processing').length;
@@ -26,10 +31,20 @@ export default function ArtistDashboardPage() {
           <h1 className="font-serif text-4xl font-semibold text-brown-dark">Welcome back, Artist!</h1>
           <p className="text-sm text-ink-muted mt-1">Manage your handmade listings, orders, custom requests, and payouts.</p>
         </div>
-        <Link to="/artist/products/new" className="mm-btn-primary shrink-0">
+        {status === 'Approved' && <Link to="/artist/products/new" className="mm-btn-primary shrink-0">
           <PlusCircle className="w-4 h-4" /> Add New Product
-        </Link>
+        </Link>}
       </div>
+      {status && status !== 'Approved' && (
+        <div className="mm-card p-5 space-y-3">
+          <p>{status === 'Pending' ? 'Your application is awaiting admin review.'
+            : status === 'Rejected' ? 'Your application was rejected. Update your description and proof to reapply.'
+            : 'Your account is registered. Submit an artist description and proof for approval before listing products.'}</p>
+          <Link className="mm-btn-primary" to="/artist/verification">
+            {status === 'Pending' ? 'View application' : 'Complete artist verification'}
+          </Link>
+        </div>
+      )}
 
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

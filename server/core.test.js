@@ -546,6 +546,36 @@ test('emulated account isolation and payment review', async (t) => {
   assert.equal(report.paid, amount);
   assert.equal(report.refunded, 4001);
   assert.equal(report.cashAfterTransfers, first.total - 4001 - amount);
+  // Registration alone does not put an artist in the review queue.
+  {
+    const applicant = await login(4, 'artist');
+    const path = 'admin/artists/' + applicant.uid;
+    const file = 'studioProof';
+    const description = 'I make hand-thrown stoneware.';
+    await db.doc('users/' + b.uid).update({ permissions: ['artists', 'files:verification'] });
+    const profile = () => call('artist/profile', applicant.token);
+    const row = async () => (await call('admin/artists', b.token)).find(r => r.id === applicant.uid);
+    assert.equal((await profile()).status, 'Incomplete');
+    await call(path, b.token, { approved: true }, 409, 'PATCH');
+    await call('artist/verification', applicant.token, { file, description: ' ' }, 400);
+    await call('artist/verification', applicant.token, { file, description }, 403);
+    await db.doc('uploads/' + file).set({ owner: applicant.uid, purpose: 'verification', status: 'READY' });
+    await call('artist/verification', applicant.token, { file, description });
+    const initialReview = await row();
+    assert.equal(initialReview.description, description);
+    assert.equal(initialReview.verificationStatus, 'Pending');
+    await call(path, applicant.token, { ...initialReview, approved: true }, 403, 'PATCH');
+    await call(path, b.token, { ...initialReview, approved: false }, 200, 'PATCH');
+    assert.equal((await profile()).status, 'Rejected');
+    await call('artist/verification', applicant.token, { file, description: description + ' Handmade.' });
+    await call(path, b.token, { ...initialReview, approved: true }, 409, 'PATCH');
+    const updatedReview = await row();
+    await call(path, b.token, { ...updatedReview, approved: true }, 200, 'PATCH');
+    assert.equal((await profile()).status, 'Approved');
+    await call(path, b.token, { ...updatedReview, approved: true }, 409, 'PATCH');
+    const publicArtist = (await call('artists', a.token)).find(r => r.id === applicant.uid);
+    assert.ok(publicArtist && !publicArtist.description && !publicArtist.file);
+  }
   claims.mock.restore();
   await db.doc('users/' + b.uid).update({ role: 'customer', suspended: true });
   await call('personal', b.token, undefined, 403);

@@ -671,21 +671,44 @@ commerce.patch('/artist/orders/:id', async (req, res) => {
 });
 import { finance } from './finance.js';
 commerce.use(finance);
+function reviewDetails(profile: FirebaseFirestore.DocumentData | undefined,
+                       application: FirebaseFirestore.DocumentSnapshot) {
+  const file = application.get('file') ?? null;
+  const description = (application.get('description') ?? profile?.bio ?? '').trim();
+  const verificationStatus = profile?.verified === true ? 'Approved'
+    : profile?.verified === false ? 'Rejected'
+    : file && description ? 'Pending' : 'Incomplete';
+  const version = application.updateTime;
+  return {
+    file, description, verificationStatus,
+    revision: version ? version.seconds + '-' + version.nanoseconds : null,
+  };
+}
+
+async function checkProof(t: FirebaseFirestore.Transaction, uid: string, file: string) {
+  const row = (await t.get(db.doc('uploads/' + id.parse(file)))).data();
+  check(row?.owner === uid && row?.purpose === 'verification' && row?.status === 'READY',
+    403, 'Verification image unavailable. Submit a valid image.');
+}
+
 commerce.patch('/admin/artists/:id', async (req, res) => {
   const uid = id.parse(req.params.id);
   const approved = z.boolean().parse(req.body?.approved);
   const admin = res.locals.actor.uid;
   await db.runTransaction(async (t) => {
-    check((await t.get(db.doc('users/' + uid))).get('role') === 'artist');
-    if (approved)
-      check(
-        (await t.get(db.doc('artistVerifications/' + uid))).get('file'),
-        409,
-        'Verification document required',
-      );
+    const [user, profile, application] = await t.getAll(
+      db.doc('users/' + uid), db.doc('artistProfiles/' + uid), db.doc('artistVerifications/' + uid),
+    );
+    check(user.get('role') === 'artist' && profile.exists);
+    const review = reviewDetails(profile.data(), application);
+    check(review.verificationStatus === 'Pending' || (!approved && review.verificationStatus === 'Approved'),
+      409, 'A pending application with proof and description is required.');
+    check(req.body.revision === review.revision && req.body.description === review.description,
+      409, 'Application changed. Refresh and review it again.');
+    if (approved) await checkProof(t, uid, review.file);
     t.set(
       db.doc('artistVerifications/' + uid),
-      { approved, admin, at: now() },
+      { approved, admin, description: review.description, at: now() },
       { merge: true },
     );
     t.update(db.doc('artistProfiles/' + uid), { verified: approved });
@@ -722,8 +745,10 @@ commerce.patch('/admin/users/:id', async (req, res) => {
   });
   res.json({ suspended });
 });
-commerce.get('/admin/artists', async (_, res) => {
-  const rows = await db.collection('artistProfiles').limit(40).get();
+commerce.get('/admin/artists', async (req, res) => {
+  let query = db.collection('artistProfiles').orderBy('__name__').limit(40);
+  if (req.query.after) query = query.startAfter(id.parse(req.query.after));
+  const rows = await query.get();
   const docs = rows.empty
     ? []
     : await db.getAll(
@@ -732,15 +757,11 @@ commerce.get('/admin/artists', async (_, res) => {
   res.json(
     rows.docs.map((d, n) => ({
       id: d.id,
-      file: docs[n].data()?.file,
+      ...reviewDetails(d.data(), docs[n]),
+      journey: d.get('journey') ?? '',
       name: d.get('name'),
       city: d.get('city') ?? '',
       studioName: d.get('studioName') ?? d.get('name'),
-      verificationStatus: d.get('verified')
-        ? 'Approved'
-        : d.get('verified') === false
-          ? 'Rejected'
-          : 'Pending',
     })),
   );
 });
@@ -966,7 +987,11 @@ commerce.patch('/admin/settings', async (req, res) => {
 commerce.get('/artist/profile', async (_, res) => {
   const a = res.locals.actor;
   check(a.role === 'artist');
-  const p = (await db.doc('artistProfiles/' + a.uid).get()).data();
+  const [profile, application] = await db.getAll(
+    db.doc('artistProfiles/' + a.uid), db.doc('artistVerifications/' + a.uid),
+  );
+  const p = profile.data();
+  const review = reviewDetails(p, application);
   res.json({
     avatar: p?.avatarId ? await imageUrl(p.avatarId) : null,
     artistName: p?.artistName ?? a.name ?? res.locals.record.name,
@@ -975,11 +1000,9 @@ commerce.get('/artist/profile', async (_, res) => {
     journey: p?.journey ?? '',
     instagram: p?.instagram ?? '',
     email: p?.email ?? a.email,
-    status: p?.verified
-      ? 'Approved'
-      : p?.verified === false
-        ? 'Rejected'
-        : 'Pending',
+    status: review.verificationStatus,
+    description: review.description,
+    proof: review.file,
   });
 });
 commerce.put('/artist/profile', async (req, res) => {
@@ -1005,18 +1028,16 @@ commerce.put('/artist/profile', async (req, res) => {
 commerce.post('/artist/verification', async (req, res) => {
   const a = res.locals.actor;
   check(a.role === 'artist');
-  const file = id.parse(req.body?.file);
+  const { file, description } = z.object({
+    file: id,
+    description: z.string().trim().min(1).max(1000),
+  }).parse(req.body);
   await db.runTransaction(async (t) => {
-    const row = (await t.get(db.doc('uploads/' + file))).data();
-    check(
-      row &&
-        row.owner === a.uid &&
-        row.purpose === 'verification' &&
-        row.status === 'READY',
-    );
+    await checkProof(t, a.uid, file);
     const ref = db.doc('artistVerifications/' + a.uid);
-    check(!(await t.get(ref)).get('approved'), 409, 'Already approved');
-    t.set(ref, { file, approved: false, submittedAt: now() });
+    const [profile, prior] = await t.getAll(db.doc('artistProfiles/' + a.uid), ref);
+    check(!prior.get('approved') && profile.get('verified') !== true, 409, 'Already approved');
+    t.set(ref, { file, description, approved: false, submittedAt: now() });
     t.update(db.doc('artistProfiles/' + a.uid), { verified: null });
   });
   res.json({ ok: true });

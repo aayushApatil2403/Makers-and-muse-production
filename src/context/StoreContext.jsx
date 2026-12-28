@@ -397,22 +397,6 @@ function AccountStore({ user, children }) {
       { approvalStatus },
     );
 
-  // Artist verification
-  async function setArtistVerification(id, verificationStatus) {
-    try {
-      await api(
-        '/admin/artists/' + id,
-        { approved: verificationStatus === 'Approved' },
-        'PATCH',
-      );
-      setArtists((rows) =>
-        rows.map((a) => (a.id === id ? { ...a, verificationStatus } : a)),
-      );
-    } catch (e) {
-      showToast(e.message, 'neutral');
-    }
-  }
-
   const updateComplaint = async (id, status, resolutionNote = '') => {
     try {
       await api('/admin/complaints/' + id, { status, resolutionNote }, 'PATCH');
@@ -520,7 +504,6 @@ function AccountStore({ user, children }) {
         updateProduct,
         deleteProduct,
         setProductApproval,
-        setArtistVerification,
         updateComplaint,
         addCoupon,
         toggleCoupon,
