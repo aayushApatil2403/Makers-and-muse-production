@@ -1,42 +1,55 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal, Heart, X } from 'lucide-react';
+import { Search, SlidersHorizontal, Heart, X, ChevronDown } from 'lucide-react';
+import { DEFAULT_CATEGORY_NAMES } from '../../data/products/products';
 import ProductCard from '../../components/common/ProductCard';
 import { useStore } from '../../context/StoreContext';
 import { formatCurrency } from '../../config/marketplace';
 
 export default function ExplorePage() {
-  const { products, categories } = useStore();
+  const { products, configuredCategories: categories } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialCat = searchParams.get('category');
+  const initialCats = searchParams.getAll('category');
   const initialQ = searchParams.get('q') || '';
   const initialSort = searchParams.get('sort') || 'newest';
 
   const [query, setQuery] = useState(initialQ);
-  const [draftCategories, setDraftCategories] = useState(initialCat ? [initialCat] : []);
+  const [draftCategories, setDraftCategories] = useState(initialCats);
   const [draftMaxPrice, setDraftMaxPrice] = useState(5000);
 
-  const [appliedCategories, setAppliedCategories] = useState(initialCat ? [initialCat] : []);
+  const [appliedCategories, setAppliedCategories] = useState(initialCats);
   const [appliedMaxPrice, setAppliedMaxPrice] = useState(5000);
   const [sortBy, setSortBy] = useState(initialSort);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
+  const [categoryOpen, setCategoryOpen] = useState(true);
+  const options = [...new Set([
+    ...(categories.length ? categories : DEFAULT_CATEGORY_NAMES),
+    ...products.filter(p => p.approvalStatus === 'Approved').map(p => p.category),
+    ...appliedCategories,
+  ].filter(Boolean))];
+
   useEffect(() => {
-    const q = searchParams.get('q') || '';
-    const c = searchParams.get('category');
-    setQuery(q);
-    if (c) {
-      setDraftCategories([c]);
-      setAppliedCategories([c]);
-    }
+    const selected = searchParams.getAll('category');
+    setQuery(searchParams.get('q') || '');
+    setDraftCategories(selected);
+    setAppliedCategories(selected);
   }, [searchParams]);
 
-  const toggleDraft = (list, setter, val) => {
-    setter(list.includes(val) ? list.filter((i) => i !== val) : [...list, val]);
+  const toggleCategory = (name) => {
+    setDraftCategories(previous => previous.includes(name)
+      ? previous.filter(item => item !== name)
+      : [...previous, name]);
   };
 
   const applyFilters = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('category');
+    draftCategories.forEach(name => params.append('category', name));
+    if (query.trim()) params.set('q', query);
+    else params.delete('q');
+    setSearchParams(params);
     setAppliedCategories(draftCategories);
     setAppliedMaxPrice(draftMaxPrice);
     setMobileFilterOpen(false);
@@ -76,7 +89,7 @@ export default function ExplorePage() {
     return list;
   }, [products, query, appliedCategories, appliedMaxPrice, sortBy]);
 
-  const FilterPanel = () => (
+  const filterPanel = (
     <div className="mm-card-cream p-5 space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="font-serif text-2xl font-semibold text-brown-dark">Filters</h2>
@@ -87,15 +100,21 @@ export default function ExplorePage() {
 
       {/* Category */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-brown-dark mb-3">Category</h3>
-        <div className="space-y-2">
-          {categories.map((cat) => (
-            <label key={cat} className="flex items-center gap-2.5 text-sm text-ink cursor-pointer select-none">
+        <h3>
+          <button type="button" aria-expanded={categoryOpen} onClick={() => setCategoryOpen(open => !open)}
+            className="w-full flex items-center justify-between py-2 text-xs font-semibold uppercase tracking-wider text-brown-dark">
+            Category
+            <ChevronDown aria-hidden="true" className={categoryOpen ? 'w-4 h-4 rotate-180' : 'w-4 h-4'} />
+          </button>
+        </h3>
+        <div hidden={!categoryOpen} className="max-h-60 overflow-y-auto">
+          {options.map((cat) => (
+            <label key={cat} className="flex items-center gap-2.5 py-2 text-sm text-ink cursor-pointer select-none break-words">
               <input
                 type="checkbox"
                 checked={draftCategories.includes(cat)}
-                onChange={() => toggleDraft(draftCategories, setDraftCategories, cat)}
-                className="w-4 h-4 rounded accent-[#422719]"
+                onChange={() => toggleCategory(cat)}
+                className="w-4 h-4 shrink-0 rounded accent-[#422719]"
               />
               <span>{cat}</span>
             </label>
@@ -132,7 +151,7 @@ export default function ExplorePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:block lg:col-span-3 sticky top-24">
-          <FilterPanel />
+          {filterPanel}
         </aside>
 
         {/* Mobile Filter Drawer */}
@@ -145,7 +164,7 @@ export default function ExplorePage() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <FilterPanel />
+              {filterPanel}
             </div>
           </div>
         )}
@@ -206,8 +225,8 @@ export default function ExplorePage() {
 
           {filtered.length === 0 ? (
             <div className="mm-card p-12 text-center">
-              <p className="font-serif text-2xl text-brown-dark">No matching artworks found</p>
-              <p className="text-sm text-ink-muted mt-1">Try widening your price range or clearing selected filters.</p>
+              <p className="font-serif text-2xl text-brown-dark">{products.length ? 'No matching artworks found' : 'No artworks listed yet'}</p>
+              <p className="text-sm text-ink-muted mt-1">{products.length ? 'Try widening your price range or clearing selected filters.' : 'Approved artworks will appear here as artists publish them.'}</p>
               <button onClick={clearFilters} className="mm-btn-primary mt-5">Clear Filters</button>
             </div>
           ) : (

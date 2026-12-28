@@ -8,3 +8,6 @@ export const CATEGORIES = [
 ];
 
 export const STYLES = ['Minimal', 'Traditional', 'Modern', 'Abstract', 'Botanical'];
+
+// Keep browsing and listing available before the first category is configured.
+export const DEFAULT_CATEGORY_NAMES = CATEGORIES.map(({ name }) => name);

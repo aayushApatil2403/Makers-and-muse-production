@@ -92,6 +92,27 @@ try {
     });
     assert.deepEqual(errors, []);
   } else {
+    await visit('/explore');
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (width === 390) await btn('Filters').click();
+      const paintings = page.getByRole('checkbox', { name: 'Paintings' });
+      await paintings.waitFor();
+      await btn('Category').click();
+      assert.equal(await paintings.count(), 0);
+      await btn('Category').click();
+      await paintings.check();
+      await page.getByRole('checkbox', { name: 'Ceramics' }).check();
+      assert.ok(await paintings.isChecked());
+      await btn('Apply Filters').click();
+      await btn('Reset').waitFor();
+      assert.deepEqual(new URL(page.url()).searchParams.getAll('category'), ['Paintings', 'Ceramics']);
+      await btn('Reset').click();
+      await btn('Reset').waitFor({ state: 'hidden' });
+      assert.equal(new URL(page.url()).searchParams.has('category'), false);
+    }
+    await page.close();
+    console.log('PASS desktop and mobile category selection, apply and reset');
     await visit('/signup');
     await page.getByText('Artist / Seller', { exact: true }).click();
     await page.getByText('Artist agreement', { exact: true }).click();

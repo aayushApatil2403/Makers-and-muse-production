@@ -4,17 +4,17 @@ import { useNavigate } from 'react-router-dom';
 import { UploadCloud, ArrowRight } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useAuth } from '../../context/AuthContext';
-import { STYLES } from '../../data/products/products';
+import { DEFAULT_CATEGORY_NAMES, STYLES } from '../../data/products/products';
 
 export default function ArtistProductFormPage() {
-  const { addProduct, categories,showToast } = useStore();
+  const { addProduct, configuredCategories: categories, showToast } = useStore();
   const [photo,setPhoto]=useState(null);
   const [saving,setSaving]=useState(false);
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
     title: '',
-    category: categories[0] || 'Paintings',
+    category: '',
     style: STYLES[0],
     description: '',
 
@@ -30,13 +30,16 @@ export default function ArtistProductFormPage() {
     returnEligibility: '7-day return eligible; full defect protection',
   });
 
+  const choices = categories.length ? categories : DEFAULT_CATEGORY_NAMES;
+  const category = choices.includes(form.category) ? form.category : choices[0];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if(saving)return;
     setSaving(true);
     try{
       const imageId=await upload(photo,'product');
-      const saved=await addProduct({...form,imageId,stock:Number(form.stock),price:Number(form.price),originalPricePaise:Number(form.originalPrice)*100});
+      const saved=await addProduct({...form,category,imageId,stock:Number(form.stock),price:Number(form.price),originalPricePaise:Number(form.originalPrice)*100});
       if(saved)navigate('/artist/products');
     }catch(e){showToast(e.message,'neutral')}finally{setSaving(false)}
   };
@@ -57,8 +60,8 @@ export default function ArtistProductFormPage() {
 
           <div>
             <label className="mm-label">Category</label>
-            <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mm-input">
-              {(categories.length?categories:["Paintings"]).map((c) => <option key={c}>{c}</option>)}
+            <select value={category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="mm-input">
+              {choices.map((c) => <option key={c}>{c}</option>)}
             </select>
           </div>
           <div>
