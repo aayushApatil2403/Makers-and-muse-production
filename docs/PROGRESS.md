@@ -61,3 +61,6 @@ Added restricted enrollment invitations and explicit administrator provisioning 
 - Production builds query only the unauthenticated public product and artist feeds, matching the first 40 results shown by the store for each. No signed image links are copied. Uploads use the brand preview image. With no API or during demo builds the four core URLs are still generated.
 - Prices and availability use the current public catalog after React loads. The API reads one inventory document per listed item, returning only a boolean for availability. Static previews and sitemap entries refresh on each Hosting build. Rebuild after catalog changes, especially removals.
 - After deployment verify the domain in Search Console, submit https://makersandmuse.com/sitemap.xml and inspect the homepage and an approved product. Private route noindex rules supplement existing access controls.
+
+## Email-based registration
+Customers and artists can finish signup with a verified email without SMS. Existing linked numbers, checkout delivery numbers and both admin MFA paths retain their checks. No billing or provider changes required.

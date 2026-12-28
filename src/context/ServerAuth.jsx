@@ -8,9 +8,6 @@ const agreementFields = (role, accepted) =>
     : {};
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  reauthenticateWithCredential,
-  reauthenticateWithPopup,
-  EmailAuthProvider,
   getMultiFactorResolver,
   TotpMultiFactorGenerator,
   onAuthStateChanged,
@@ -21,8 +18,6 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   sendPasswordResetEmail,
-  RecaptchaVerifier,
-  linkWithPhoneNumber,
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
@@ -33,16 +28,11 @@ export default function ServerAuth({ context: Context, children }) {
   const [user, setUser] = useState(null);
   const [stage, setStage] = useState('loading');
   const [error, setError] = useState('');
-  const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [until, setUntil] = useState(0);
   const [roleChoice, setRoleChoice] = useState('customer');
   const [busy, setBusy] = useState(false);
   const resolver = useRef();
-  const verifier = useRef(),
-    confirmation = useRef(),
-    registration = useRef();
+  const registration = useRef();
   const [pushVersion,setPushVersion]=useState(0);
   useEffect(()=>{
     const refresh=()=>setPushVersion(v=>v+1);
@@ -58,7 +48,6 @@ export default function ServerAuth({ context: Context, children }) {
   async function refresh(account) {
     setError('');
     if (!account) {
-      confirmation.current = null;
       registration.current = null;
       setUser(null);
       setStage('ready');
@@ -69,20 +58,17 @@ export default function ServerAuth({ context: Context, children }) {
       if (!account.emailVerified) return setStage('email');
       const token = await account.getIdTokenResult(true);
       if (auth.currentUser?.uid !== account.uid) return;
-      if (!account.phoneNumber) {
-        if (token.signInProvider !== 'google.com') return setStage('phone');
-        if (token.claims.admin !== true) {
-          const invite = token.claims.operatorSetup;
-          if (invite?.expires > Date.now() && invite.email === account.email) {
-            setUser(null);
-            return setStage('operator');
-          }
-          return setStage('phone');
+      if (!['password', 'google.com'].includes(token.signInProvider))
+        throw Error('Sign out and sign in with Google or your email and password.');
+      if (!account.phoneNumber && token.signInProvider === 'google.com') {
+        const invite = token.claims.operatorSetup;
+        if (token.claims.admin !== true && invite?.expires > Date.now() && invite.email === account.email) {
+          setUser(null);
+          return setStage('operator');
         }
-        if (token.signInSecondFactor !== 'totp')
+        if (token.claims.admin === true && token.signInSecondFactor !== 'totp')
           throw Error('Sign out and sign in again with Google and your authenticator.');
       }
-      if (token.signInProvider === 'phone') return setStage('primary');
       const profile = await api('/session', registration.current || {});
       if (auth.currentUser?.uid !== account.uid) return;
       setUser(profile);
@@ -97,11 +83,7 @@ export default function ServerAuth({ context: Context, children }) {
   }
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, refresh);
-    return () => {
-      unsubscribe();
-      verifier.current?.clear();
-    };
+    return onAuthStateChanged(auth, refresh);
   }, []);
   async function run(fn) {
     setBusy(true);
@@ -122,22 +104,6 @@ export default function ServerAuth({ context: Context, children }) {
       setBusy(false);
     }
   }
-  async function send() {
-    if (Date.now() < until)
-      throw Error('Wait a minute before requesting another code.');
-    if (!/^\d{10}$/.test(phone)) throw Error('Enter a 10-digit mobile number.');
-    verifier.current?.clear();
-    verifier.current = new RecaptchaVerifier(auth, 'captcha', {
-      size: 'invisible',
-    });
-    confirmation.current = await linkWithPhoneNumber(
-      auth.currentUser,
-      '+91' + phone,
-      verifier.current,
-    );
-    setUntil(Date.now() + 60000);
-    setStage('code');
-  }
   if (!auth)
     return (
       <main className="p-8">
@@ -155,60 +121,6 @@ export default function ServerAuth({ context: Context, children }) {
           <>
             <p>Use Google Authenticator with {auth.currentUser.email}. After verification, contact the person who invited you to finish granting access.</p>
             <SecuritySettings key={auth.currentUser.uid} logout={() => signOut(auth)} />
-          </>
-        )}
-        {stage === 'primary' && (
-          <>
-            <p>Phone verified. Confirm your original login to finish.</p>
-            {auth.currentUser.providerData.some(
-              (p) => p.providerId === 'google.com',
-            ) && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await reauthenticateWithPopup(
-                      auth.currentUser,
-                      new GoogleAuthProvider(),
-                    );
-                    await refresh(auth.currentUser);
-                  })
-                }
-              >
-                Confirm with Google
-              </button>
-            )}
-            {auth.currentUser.providerData.some(
-              (p) => p.providerId === 'password',
-            ) && (
-              <>
-                <input
-                  className="mm-input"
-                  type="password"
-                  placeholder="Account password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      await reauthenticateWithCredential(
-                        auth.currentUser,
-                        EmailAuthProvider.credential(
-                          auth.currentUser.email,
-                          password,
-                        ),
-                      );
-                      setPassword('');
-                      await refresh(auth.currentUser);
-                    })
-                  }
-                >
-                  Confirm password
-                </button>
-              </>
-            )}
           </>
         )}
         {stage === 'mfa' && (
@@ -240,7 +152,7 @@ export default function ServerAuth({ context: Context, children }) {
         )}
         {stage === 'email' && (
           <>
-            <p>Verify your email using the link in your inbox, then refresh.</p>
+            <p>Verify your email using the link we sent, then select Refresh. Check your spam folder if you can’t find it.</p>
             <button
               disabled={busy}
               onClick={() => run(() => sendEmailVerification(auth.currentUser))}
@@ -257,47 +169,6 @@ export default function ServerAuth({ context: Context, children }) {
           >
             Refresh
           </button>
-        )}
-        {['phone', 'code'].includes(stage) && (
-          <>
-            <label>
-              India (+91)
-              <input
-                className="mm-input"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-            </label>
-            <div id="captcha" />
-            <button
-              className="mm-btn-primary"
-              disabled={busy}
-              onClick={() => run(send)}
-            >
-              Send verification code
-            </button>
-            {stage === 'code' && (
-              <>
-                <input
-                  className="mm-input"
-                  placeholder="Verification code"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                />
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const result = await confirmation.current.confirm(otp);
-                      await refresh(result.user);
-                    })
-                  }
-                >
-                  Verify phone
-                </button>
-              </>
-            )}
-          </>
         )}
         {stage === 'register' && (
           <form
@@ -363,7 +234,6 @@ export default function ServerAuth({ context: Context, children }) {
               acceptedTerms: form.acceptedTerms,
               marketingConsent: form.marketingConsent,
             };
-            setPhone(form.phone);
             const result = await createUserWithEmailAndPassword(
               auth,
               form.email,

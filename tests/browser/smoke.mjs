@@ -100,7 +100,7 @@ try {
       /GSTIN|company registration/i,
     );
     await input('Your full name').fill('Test Artist');
-    await input('10-digit mobile').fill('9999999991');
+    assert.equal(await page.locator('input[type=tel]').count(), 0);
     await input('you@example.com').fill('artist@example.org');
     await input('Min. 8 chars').fill(password);
     await input('Repeat password').fill(password);
@@ -118,31 +118,12 @@ try {
     const artist = await auth.getUserByEmail('artist@example.org');
     await auth.updateUser(artist.uid, { emailVerified: true });
     await btn('Refresh').click();
-    await btn('Send verification code').click();
-    await input('Verification code').waitFor();
-    const codes = await (
-      await fetch(
-        'http://127.0.0.1:9099/emulator/v1/projects/demo-mam/verificationCodes',
-      )
-    ).json();
-    await input('Verification code').fill(codes.verificationCodes[0].code);
-    await btn('Verify phone').click();
-    await page
-      .locator(
-        'input[placeholder="Account password"],a[href="/artist/products"]',
-      )
-      .first()
-      .waitFor({ state: 'attached' });
-    if (await input('Account password').isVisible()) {
-      await input('Account password').fill(password);
-      await btn('Confirm password').click();
-    }
     await page.waitForURL(url + '/artist');
     assert.equal(
       (await db.doc('users/' + artist.uid).get()).get('role'),
       'artist',
     );
-    console.log('PASS artist signup, OTP, agreement and dashboard');
+    console.log('PASS artist signup, email verification, agreement and dashboard');
     await page.close();
     const user = await auth.createUser({
       email: 'buyer@example.org',

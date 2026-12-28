@@ -15,7 +15,8 @@ test('All ten help pages have content', () => {
     assert.ok(POLICIES_CONTENT[p.slug].sections.length);
 });
 test('Registration consent and order help with local Firebase doubles', async (t) => {
-  const phone = '+919999999999';
+  const phone = null;
+  let verified = false;
   const seen = [];
   let record;
   let owner = 'buyer';
@@ -27,9 +28,8 @@ test('Registration consent and order help with local Firebase doubles', async (t
   }));
   t.mock.method(auth, 'getUser', async () => ({
     email: 'test@example.org',
-    emailVerified: true,
-    phoneNumber: phone,
-    providerData: [{ providerId: 'phone', uid: phone }],
+    emailVerified: verified,
+    providerData: [{ providerId: 'google.com' }],
   }));
   t.mock.method(db, 'collection', () => ({
     doc: () => ({ id: 'ticket1', get: async () => ({ data: () => record }) }),
@@ -67,6 +67,11 @@ test('Registration consent and order help with local Firebase doubles', async (t
     return json;
   }
   const form = { name: 'Asha', role: 'artist', acceptedTerms: true };
+  await post('session', form, 403);
+  verified = true;
+  record = { role: 'admin', phone: null };
+  await post('session', {}, 403);
+  record = undefined;
   await post('session', form, 422);
   await post('session', { ...form, artistAgreement: ARTIST_VERSION }, 422);
   await post(

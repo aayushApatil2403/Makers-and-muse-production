@@ -61,7 +61,7 @@ test('emulated account isolation and payment review', async (t) => {
       },
     );
     const { idToken } = await r.json();
-    await call('session', idToken, {}, 403);
+    await call('session', idToken, {}, 409);
     async function otp(link) {
       const base = 'http://127.0.0.1:9099';
       const request = async (operation, body) =>
@@ -94,10 +94,12 @@ test('emulated account isolation and payment review', async (t) => {
         idToken: link ? idToken : undefined,
       });
     }
-    const linked = await otp(true);
-    assert.equal(linked.localId, uid);
-    const standalone = await otp(false);
-    await call('session', standalone.idToken, {}, 403);
+    if (n === 2) {
+      const linked = await otp(true);
+      assert.equal(linked.localId, uid);
+      const standalone = await otp(false);
+      await call('session', standalone.idToken, {}, 403);
+    }
     await call(
       'session',
       idToken,
@@ -111,7 +113,8 @@ test('emulated account isolation and payment review', async (t) => {
       signup.artistAgreement = ARTIST_VERSION;
       signup.returnAgreement = RETURN_VERSION;
     }
-    await call('session', idToken, signup);
+    const profile = await call('session', idToken, signup);
+    assert.equal(profile.phone, n === 2 ? '+16505550002' : null);
     assert.equal((await call('session', idToken, {})).role, role);
     const consent = await db
       .collection('consentRecords')

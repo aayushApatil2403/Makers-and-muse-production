@@ -1,14 +1,8 @@
 # Account flow
 
-```text
-Google or password → verify email → Firebase account lookup
-  ├─ no phone → reCAPTCHA → OTP → link credential to same UID
-  │                                  ↓
-  │                   confirm primary login if token is phone-only
-  └─ linked phone → verified primary token → POST /session → protected routes
-```
+Customers and artists sign in with Google or email and password. Verify the email, then use Refresh. The API checks the primary provider, token and account email verification, revocation, suspension and server role before granting access. New users must accept the terms and artists must also accept both agreements. Artist approval remains separate.
 
-The API checks revocation, provider, linked phone record, suspension and server role. The signup role can only be customer or artist. Artist approval is separate. A new phone must be linked through Firebase with fresh verification. A dedicated change-number screen and account recovery review remain open. The 60-second screen cooldown is only a usability control. Configure provider abuse controls before enabling SMS.
+Registration requires no SMS. The API stores null when no Firebase phone is linked and validates any existing phone against the linked provider. A delivery number belongs to the shipping address and cannot verify an account. Phone-only sign-in is rejected.
 
 ## Privileged provisioning procedure
 
