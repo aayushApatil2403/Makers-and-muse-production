@@ -38,16 +38,31 @@ export function ArtistVerificationPage() {
   const { showToast } = useStore();
   const [file,setFile]=useState();
   const [busy,setBusy]=useState(false);
-  React.useEffect(()=>{api('/artist/profile').then(p=>setStatus(p.status)).catch(e=>showToast(e.message,'neutral'))},[]);
-  async function submit(){
-   setBusy(true);
-   try{
-    const id=await upload(file,'verification');
-    await api('/artist/verification',{file:id});
-    setStatus('Pending');showToast('Verification submitted');
-   }catch(e){showToast(e.message,'neutral')}finally{setBusy(false)}
+  const [profile, setProfile] = useState(null);
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
+  React.useEffect(() => {
+    api('/artist/profile').then(p => {
+      setProfile(p);
+      setDescription(p.description || p.bio || '');
+    }).catch(e => setError(e.message));
+  }, []);
+  async function submit() {
+    setBusy(true);
+    setError('');
+    try {
+      const proof = file ? await upload(file, 'verification') : profile.proof;
+      await api('/artist/verification', { file: proof, description: description.trim() });
+      setProfile({ ...profile, proof, status: 'Pending' });
+      showToast('Verification submitted');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
-  const [status, setStatus] = useState('Pending');
+  if (!profile) return <p role="status">{error || 'Loading application…'}</p>;
+  const status = profile.status;
   return (
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -58,7 +73,22 @@ export function ArtistVerificationPage() {
         <StatusBadge status={status} />
       </div>
 
+      {error && <p role="alert">{error}</p>}
+      {status === 'Approved' ? <p>Your application was approved. You can list products.</p>
+        : status === 'Pending' ? (
+          <div className="mm-card p-5 space-y-2">
+            <p role="status">Application submitted. An admin will review your description and proof.</p>
+            <p className="whitespace-pre-wrap break-words">{description}</p>
+          </div>
+        ) : (
       <div className="mm-card p-4 sm:p-6 space-y-5">
+        {status === 'Rejected' && <p>Review your description and proof, then submit again.</p>}
+        <label className="block text-sm font-semibold" htmlFor="artist-description">Artist description</label>
+        <p className="text-sm">Tell the reviewer what you make, the materials you use and how you create your work. This submission stays private.</p>
+        <textarea id="artist-description" required maxLength={1000} rows={5} className="mm-input"
+          value={description} disabled={busy} onChange={e => setDescription(e.target.value)} />
+        <p className="text-xs">{description.length}/1000 characters</p>
+        {profile.proof && <p>Your existing proof will be reused unless you choose another image.</p>}
         <div className="rounded-2xl bg-cream/70 border border-dashed border-sand p-3 sm:p-6 text-center space-y-2">
           <UploadCloud className="w-8 h-8 text-gold mx-auto" />
           <label htmlFor="verification-proof" className="block text-sm font-semibold text-brown-dark">
@@ -66,7 +96,7 @@ export function ArtistVerificationPage() {
           </label>
           <p id="verification-formats">JPEG, PNG or WebP up to 5 MB</p>
           <input
-            id="verification-proof"
+            disabled={busy} id="verification-proof"
             aria-describedby="verification-formats"
             className="block w-full min-w-0 max-w-full text-sm"
             type="file"
@@ -74,10 +104,10 @@ export function ArtistVerificationPage() {
             onChange={(e) => setFile(e.target.files[0])}
           />
         </div>
-        <button disabled={!file||busy} onClick={submit} className="mm-btn-primary max-w-full w-full sm:w-auto">
+        <button disabled={!description.trim() || (!file && !profile.proof) || busy} onClick={submit} className="mm-btn-primary max-w-full w-full sm:w-auto">
           <ShieldCheck className="w-4 h-4"/> Submit Verification Request
         </button>
-      </div>
+      </div>)}
     </div>
   );
 }

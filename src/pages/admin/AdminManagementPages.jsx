@@ -69,8 +69,43 @@ export function AdminCustomersPage() {
 }
 
 export function AdminArtistsPage() {
-  const { artists, setArtists, showToast, setArtistVerification } = useStore();
-  React.useEffect(()=>{api('/admin/artists').then(setArtists).catch(e=>showToast(e.message,'neutral'))},[]);
+  const { showToast } = useStore();
+  const [artists, setArtists] = useState([]);
+  const [busy, setBusy] = useState(true);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  async function load(after) {
+    setBusy(true);
+    setError('');
+    try {
+      const rows = await api('/admin/artists' + (after ? '?after=' + encodeURIComponent(after) : ''));
+      setArtists(previous => after ? previous.concat(rows) : rows);
+      setMore(rows.length === 40);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  React.useEffect(() => { load(); }, []);
+  async function review(artist, approved) {
+    if (artist.verificationStatus === 'Approved' && !window.confirm('Revoke approval for ' + artist.name + '?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/admin/artists/' + artist.id, {
+        approved, revision: artist.revision, description: artist.description,
+      }, 'PATCH');
+      const verificationStatus = approved ? 'Approved' : 'Rejected';
+      setArtists(rows => rows.map(row => row.id === artist.id ? { ...row, verificationStatus, decided: true } : row));
+      showToast(artist.name + ' · ' + verificationStatus);
+    } catch (e) {
+      setError(e.message);
+      showToast(e.message, 'neutral');
+    } finally {
+      setBusy(false);
+    }
+  }
   const [query, setQuery] = useState('');
   const filtered = artists.filter((a) => a.name.toLowerCase().includes(query.toLowerCase()) || a.studioName.toLowerCase().includes(query.toLowerCase()));
 
@@ -87,6 +122,9 @@ export function AdminArtistsPage() {
         </div>
       </div>
 
+      <button className="mm-btn-secondary" disabled={busy} onClick={() => load()}>Refresh applications</button>
+      {error && <p role="alert">{error}</p>}
+      {!busy && !error && !filtered.length && <p>No matching artists on the loaded pages.</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {filtered.map((a) => (
           <div key={a.id} className="mm-card p-5 space-y-4">
@@ -101,20 +139,28 @@ export function AdminArtistsPage() {
               <StatusBadge status={a.verificationStatus} />
             </div>
             <div className="text-xs text-ink-muted bg-cream/60 rounded-xl p-3 space-y-1">
-              <p><strong className="text-brown-dark">Documents:</strong> {a.file?<PrivateImage id={a.file}/> :'Awaiting submission'}</p>
-              <p><strong className="text-brown-dark">Sales:</strong> {formatCurrency(a.totalSales)} · {a.specialty}</p>
+              <strong>Artist description</strong>
+              <p className="whitespace-pre-wrap break-words">{a.description || 'Awaiting description'}</p>
+              {a.journey && <p className="break-words"><strong>Creative journey</strong> {a.journey}</p>}
+              {a.file ? <PrivateImage key={a.file} id={a.file}/> : <p>Awaiting verification image</p>}
             </div>
-            <div className="flex gap-2">
-              <button onClick={() => setArtistVerification(a.id, 'Approved')} className="mm-btn-primary py-1.5 px-4 text-xs">
-                <Check className="w-3.5 h-3.5" /> Approve
-              </button>
-              <button onClick={() => setArtistVerification(a.id, 'Rejected')} className="rounded-full border border-[#D9B6A8] text-[#8B4429] px-4 py-1.5 text-xs font-medium hover:bg-[#F3DFD5]">
-                <X className="w-3.5 h-3.5 inline mr-1" /> Reject
-              </button>
-            </div>
+            {a.verificationStatus === 'Pending' && (
+              <div className="flex flex-wrap gap-2">
+                <button disabled={busy} onClick={() => review(a, true)} className="mm-btn-primary py-1.5 px-4 text-xs">
+                  <Check className="w-3.5 h-3.5" /> Approve
+                </button>
+                <button disabled={busy} onClick={() => review(a, false)} className="mm-btn-secondary py-1.5 px-4 text-xs">
+                  <X className="w-3.5 h-3.5" /> Reject
+                </button>
+              </div>
+            )}
+            {a.verificationStatus === 'Approved' && !a.decided && (
+              <button disabled={busy} onClick={() => review(a, false)} className="underline text-sm">Revoke approval</button>
+            )}
           </div>
         ))}
       </div>
+      {more && <button className="mm-btn-secondary" disabled={busy} onClick={() => load(artists.at(-1).id)}>Load more artists</button>}
     </div>
   );
 }

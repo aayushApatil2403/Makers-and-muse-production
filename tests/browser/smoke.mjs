@@ -243,6 +243,8 @@ try {
           if (path === '/artist/verification' && width === 390) {
             const proof = page.getByLabel('Upload Identity & Studio Proof');
             await proof.waitFor();
+            await page.getByLabel('Artist description').waitFor();
+            assert.ok(await btn('Submit Verification Request').isDisabled());
             for (const mobileWidth of [320, 390]) {
               await page.setViewportSize({ width: mobileWidth, height: 844 });
               const fits = await proof.evaluate((input) => {
