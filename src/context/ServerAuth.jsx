@@ -1,3 +1,4 @@
+import SecuritySettings from '../components/common/SecuritySettings';
 import {foreground,disable} from '../config/push';
 import Agreement from '../components/common/Agreement';
 import { ARTIST_VERSION, RETURN_VERSION } from '../policies/policiesData';
@@ -66,8 +67,21 @@ export default function ServerAuth({ context: Context, children }) {
     try {
       await account.reload();
       if (!account.emailVerified) return setStage('email');
-      if (!account.phoneNumber) return setStage('phone');
       const token = await account.getIdTokenResult(true);
+      if (auth.currentUser?.uid !== account.uid) return;
+      if (!account.phoneNumber) {
+        if (token.signInProvider !== 'google.com') return setStage('phone');
+        if (token.claims.admin !== true) {
+          const invite = token.claims.operatorSetup;
+          if (invite?.expires > Date.now() && invite.email === account.email) {
+            setUser(null);
+            return setStage('operator');
+          }
+          return setStage('phone');
+        }
+        if (token.signInSecondFactor !== 'totp')
+          throw Error('Sign out and sign in again with Google and your authenticator.');
+      }
       if (token.signInProvider === 'phone') return setStage('primary');
       const profile = await api('/session', registration.current || {});
       if (auth.currentUser?.uid !== account.uid) return;
@@ -100,6 +114,7 @@ export default function ServerAuth({ context: Context, children }) {
         resolver.current = getMultiFactorResolver(auth, e);
         setOtp('');
         setStage('mfa');
+        return { ok: false, error: '' };
       }
       setError(e.message);
       return { ok: false, error: e.message };
@@ -133,7 +148,15 @@ export default function ServerAuth({ context: Context, children }) {
   if (stage !== 'ready')
     return (
       <main className="mm-card max-w-md mx-auto my-16 space-y-4 p-8">
-        <h1 className="font-serif text-3xl">Complete your account</h1>
+        <h1 className="font-serif text-3xl">
+          {stage === 'operator' ? 'Set up admin sign-in' : 'Complete your account'}
+        </h1>
+        {stage === 'operator' && auth.currentUser && (
+          <>
+            <p>Use Google Authenticator with {auth.currentUser.email}. After verification, contact the person who invited you to finish granting access.</p>
+            <SecuritySettings key={auth.currentUser.uid} logout={() => signOut(auth)} />
+          </>
+        )}
         {stage === 'primary' && (
           <>
             <p>Phone verified. Confirm your original login to finish.</p>
