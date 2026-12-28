@@ -244,6 +244,7 @@ try {
             const proof = page.getByLabel('Upload Identity & Studio Proof');
             await proof.waitFor();
             await page.getByLabel('Artist description').waitFor();
+            await page.getByLabel('Artwork samples (required)').waitFor();
             assert.ok(await btn('Submit Verification Request').isDisabled());
             for (const mobileWidth of [320, 390]) {
               await page.setViewportSize({ width: mobileWidth, height: 844 });

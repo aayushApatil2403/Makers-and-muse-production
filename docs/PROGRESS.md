@@ -66,4 +66,4 @@ Added restricted enrollment invitations and explicit administrator provisioning 
 Customers and artists can finish signup with a verified email without SMS. Existing linked numbers, checkout delivery numbers and both admin MFA paths retain their checks. No billing or provider changes required.
 
 ## Artist application review
-An artist account can exist before seller approval. The verification page accepts a private description and image. Existing applications can use a saved biography and reuse their proof. Only a pending application can be approved, with a revision check to prevent stale decisions. The public artist list is separate from the paged admin queue.
+An artist account can exist before seller approval. The verification page accepts a private description, 1–3 private artwork samples and separate proof. Unapproved artists must add artwork before review. Existing applications can use a saved biography and reuse their proof. Only a pending application can be approved, with a revision check to prevent stale decisions. The public artist list is separate from the paged admin queue.

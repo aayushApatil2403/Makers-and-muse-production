@@ -38,8 +38,8 @@ export default function ArtistDashboardPage() {
       {status && status !== 'Approved' && (
         <div className="mm-card p-5 space-y-3">
           <p>{status === 'Pending' ? 'Your application is awaiting admin review.'
-            : status === 'Rejected' ? 'Your application was rejected. Update your description and proof to reapply.'
-            : 'Your account is registered. Submit an artist description and proof for approval before listing products.'}</p>
+            : status === 'Rejected' ? 'Your application was rejected. Update your description, artwork and proof to reapply.'
+            : 'Your account is registered. Submit an artist description, artwork and proof for approval before listing products.'}</p>
           <Link className="mm-btn-primary" to="/artist/verification">
             {status === 'Pending' ? 'View application' : 'Complete artist verification'}
           </Link>

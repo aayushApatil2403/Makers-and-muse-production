@@ -674,13 +674,14 @@ commerce.use(finance);
 function reviewDetails(profile: FirebaseFirestore.DocumentData | undefined,
                        application: FirebaseFirestore.DocumentSnapshot) {
   const file = application.get('file') ?? null;
+  const artwork: string[] = application.get('artwork') ?? [];
   const description = (application.get('description') ?? profile?.bio ?? '').trim();
   const verificationStatus = profile?.verified === true ? 'Approved'
     : profile?.verified === false ? 'Rejected'
-    : file && description ? 'Pending' : 'Incomplete';
+    : file && description && artwork.length ? 'Pending' : 'Incomplete';
   const version = application.updateTime;
   return {
-    file, description, verificationStatus,
+    file, artwork, description, verificationStatus,
     revision: version ? version.seconds + '-' + version.nanoseconds : null,
   };
 }
@@ -705,7 +706,9 @@ commerce.patch('/admin/artists/:id', async (req, res) => {
       409, 'A pending application with proof and description is required.');
     check(req.body.revision === review.revision && req.body.description === review.description,
       409, 'Application changed. Refresh and review it again.');
-    if (approved) await checkProof(t, uid, review.file);
+    if (approved) {
+      for (const image of [review.file, ...review.artwork]) await checkProof(t, uid, image);
+    }
     t.set(
       db.doc('artistVerifications/' + uid),
       { approved, admin, description: review.description, at: now() },
@@ -1003,6 +1006,7 @@ commerce.get('/artist/profile', async (_, res) => {
     status: review.verificationStatus,
     description: review.description,
     proof: review.file,
+    artwork: review.artwork,
   });
 });
 commerce.put('/artist/profile', async (req, res) => {
@@ -1028,16 +1032,19 @@ commerce.put('/artist/profile', async (req, res) => {
 commerce.post('/artist/verification', async (req, res) => {
   const a = res.locals.actor;
   check(a.role === 'artist');
-  const { file, description } = z.object({
+  const { file, description, artwork } = z.object({
     file: id,
+    artwork: z.array(id).min(1).max(3),
     description: z.string().trim().min(1).max(1000),
   }).parse(req.body);
   await db.runTransaction(async (t) => {
-    await checkProof(t, a.uid, file);
+    const images = [file, ...artwork];
+    check(new Set(images).size === images.length, 400, 'Use separate images for proof and artwork.');
+    for (const image of images) await checkProof(t, a.uid, image);
     const ref = db.doc('artistVerifications/' + a.uid);
     const [profile, prior] = await t.getAll(db.doc('artistProfiles/' + a.uid), ref);
     check(!prior.get('approved') && profile.get('verified') !== true, 409, 'Already approved');
-    t.set(ref, { file, description, approved: false, submittedAt: now() });
+    t.set(ref, { file, artwork, description, approved: false, submittedAt: now() });
     t.update(db.doc('artistProfiles/' + a.uid), { verified: null });
   });
   res.json({ ok: true });
