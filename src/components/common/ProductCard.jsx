@@ -1,3 +1,4 @@
+import { productPath } from '../../seo';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Star } from 'lucide-react';
@@ -12,7 +13,7 @@ export default function ProductCard({ product }) {
   return (
     <div className="group mm-card overflow-hidden flex flex-col transition-all duration-300 hover:shadow-elevated hover:-translate-y-1">
       <div className="relative aspect-square bg-cream/60 overflow-hidden">
-        <Link to={`/product/${product.id}`} className="block w-full h-full">
+        <Link to={productPath(product)} className="block w-full h-full">
           <img loading="lazy" decoding="async" src={imgErr ? '/assets/products/daisy-bloom.jpg' : product.image}
             alt={product.title}
             onError={() => setImgErr(true)}
@@ -40,7 +41,7 @@ export default function ProductCard({ product }) {
 
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-start justify-between gap-2">
-          <Link to={`/product/${product.id}`} className="min-w-0">
+          <Link to={productPath(product)} className="min-w-0">
             <h3 className="font-serif text-lg font-semibold text-brown-dark leading-snug truncate group-hover:text-brown-warm transition-colors">
               {product.title}
             </h3>

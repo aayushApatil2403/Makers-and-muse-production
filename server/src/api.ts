@@ -62,9 +62,15 @@ api.get('/products', async (req, res) => {
     .limit(40);
   if (req.query.after) q = q.startAfter(id.parse(req.query.after));
   const rows = await q.get();
+  const inventory = rows.empty ? [] : await db.getAll(
+    ...rows.docs.map(d => db.doc('inventory/' + d.id)),
+    { fieldMask: ['available'] },
+  );
   res.json(
     await Promise.all(
-      rows.docs.map((d) => showProduct({ ...d.data(), id: d.id })),
+      rows.docs.map((d, i) => showProduct({
+        ...d.data(), id: d.id, inStock: inventory[i].get('available') > 0,
+      })),
     ),
   );
 });

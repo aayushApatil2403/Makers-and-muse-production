@@ -1,3 +1,4 @@
+import { productPath } from "../../seo";
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -66,6 +67,9 @@ export default function HomePage() {
             <div className="lg:col-span-6 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[470px] overflow-hidden">
               <img
                 src="/assets/products/hero-art.jpg"
+                srcSet={import.meta.env.PROD ? '/hero-small.webp 576w, /hero-large.webp 1152w' : undefined}
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                fetchpriority="high"
                 alt="Handmade ceramic vase with dried daisies next to a framed botanical leaf painting"
                 className="w-full h-full object-cover object-center lg:rounded-l-[120px] block"
               />
@@ -116,7 +120,7 @@ export default function HomePage() {
             >
               <div className="aspect-[4/3] overflow-hidden bg-cream">
                 <img
-                  src={cat.image}
+                  loading="lazy" decoding="async" src={cat.image}
                   alt={cat.name}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
@@ -172,10 +176,10 @@ export default function HomePage() {
               {giftPicks.map((item) => (
                 <Link
                   key={item.id}
-                  to={`/product/${item.id}`}
+                  to={productPath(item)}
                   className="bg-[#FFFDF9] rounded-2xl p-2.5 border border-sand/70 shadow-card hover:-translate-y-1 transition-transform"
                 >
-                  <img src={item.image} alt={item.title} className="w-full aspect-square object-cover rounded-xl" />
+                  <img loading="lazy" decoding="async" src={item.image} alt={item.title} className="w-full aspect-square object-cover rounded-xl" />
                   <p className="font-serif text-base font-semibold text-brown-dark mt-2 truncate px-1">{item.title}</p>
                   <p className="text-xs text-brown-warm px-1 pb-1">₹{item.price.toLocaleString('en-IN')}</p>
                 </Link>

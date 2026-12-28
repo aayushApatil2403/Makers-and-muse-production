@@ -166,6 +166,9 @@ test('emulated account isolation and payment review', async (t) => {
     });
     await db.doc('inventory/' + i).set({ available: 5, reserved: 0 });
   }
+  const publicItems = await call('products', a.token);
+  assert.equal(publicItems.find(p => p.id === 'one').inStock, true);
+  assert.ok(publicItems.every(p => !('available' in p)));
   await db.doc('artistVerifications/' + artist.uid).set({ approved: true });
   await db.doc('marketplaceSettings/checkout').set({
     upi: 'test-only',
