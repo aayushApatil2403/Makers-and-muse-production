@@ -1,12 +1,11 @@
 import { api, auth } from './firebase';
 import workerUrl from './pushWorker.js?worker&url';
 const key = 'mam_push_enabled';
-const env = import.meta.env;
 export const available =
-  env.PROD &&
-  env.VITE_LOCAL_ONLY !== 'true' &&
-  env.VITE_ENABLE_PUSH === 'true' &&
-  !!env.VITE_FIREBASE_VAPID_KEY &&
+  import.meta.env.PROD &&
+  import.meta.env.VITE_LOCAL_ONLY !== 'true' &&
+  import.meta.env.VITE_ENABLE_PUSH === 'true' &&
+  !!import.meta.env.VITE_FIREBASE_VAPID_KEY &&
   'Notification' in window;
 export const optedIn = () =>
   available && localStorage.getItem(key) === auth.currentUser?.uid;
@@ -23,7 +22,7 @@ async function token() {
     type: 'module',
   });
   return sdk.getToken(instance, {
-    vapidKey: env.VITE_FIREBASE_VAPID_KEY,
+    vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
     serviceWorkerRegistration: registration,
   });
 }

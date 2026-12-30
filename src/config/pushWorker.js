@@ -1,11 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
-const env = import.meta.env;
 const app = initializeApp({
-  appId: env.VITE_FIREBASE_APP_ID,
-  apiKey: env.VITE_FIREBASE_API_KEY,
-  projectId: env.VITE_FIREBASE_PROJECT_ID,
-  messagingSenderId: env.VITE_FIREBASE_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID,
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

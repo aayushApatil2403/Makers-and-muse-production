@@ -1,3 +1,4 @@
+import { checkBrowserFiles } from './browser-boundary.mjs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import sharp from 'sharp';
@@ -57,4 +58,5 @@ for (const [name, width] of [['small', 576], ['large', 1152]]) {
   await sharp('public/assets/products/hero-art.jpg').resize(width).webp({ quality: 83 })
     .toFile('dist/hero-' + name + '.webp');
 }
+checkBrowserFiles('dist');
 console.log('Generated search metadata for ' + paths.length + ' public pages.');
