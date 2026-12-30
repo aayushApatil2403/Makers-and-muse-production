@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
-const env = import.meta.env;
-const local = env.DEV || env.VITE_LOCAL_ONLY === 'true';
+const local = import.meta.env.DEV || import.meta.env.VITE_LOCAL_ONLY === 'true';
 export const config = local
   ? {
       projectId: 'demo-mam',
@@ -9,19 +8,19 @@ export const config = local
       authDomain: 'demo-mam.firebaseapp.com',
     }
   : {
-      projectId: env.VITE_FIREBASE_PROJECT_ID,
-      ...(env.VITE_FIREBASE_APP_ID
+      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+      ...(import.meta.env.VITE_FIREBASE_APP_ID
         ? {
-            appId: env.VITE_FIREBASE_APP_ID,
-            messagingSenderId: env.VITE_FIREBASE_SENDER_ID,
+            appId: import.meta.env.VITE_FIREBASE_APP_ID,
+            messagingSenderId: import.meta.env.VITE_FIREBASE_SENDER_ID,
           }
         : {}),
-      apiKey: env.VITE_FIREBASE_API_KEY,
-      authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+      apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
     };
 export const auth =
   Object.values(config).every(Boolean) &&
-  (local || env.VITE_API_URL?.startsWith('https://'))
+  (local || import.meta.env.VITE_API_URL?.startsWith('https://'))
     ? getAuth(initializeApp(config))
     : null;
 if (local) connectAuthEmulator(auth, 'http://127.0.0.1:9099');
@@ -45,7 +44,7 @@ async function request(account, path, data, method) {
   const publicRead = method === 'GET' && ['/categories', '/products', '/artists'].includes(path);
   if (account && !publicRead) headers.Authorization = 'Bearer ' + (await account.getIdToken());
   const response = await fetch(
-    (local ? '' : env.VITE_API_URL) + '/api/v1/' + path.replace(/^\/+/, ''),
+    (local ? '' : import.meta.env.VITE_API_URL) + '/api/v1/' + path.replace(/^\/+/, ''),
     { method, headers, cache: publicRead && account ? 'no-store' : 'default', body: JSON.stringify(data) },
   );
   const body = await response.json().catch(() => null);
@@ -64,7 +63,7 @@ export function subscribeInbox(receive, fail) {
   async function connect() {
     try {
       const response = await fetch(
-        (local ? '' : env.VITE_API_URL) + '/api/v1/conversations/live',
+        (local ? '' : import.meta.env.VITE_API_URL) + '/api/v1/conversations/live',
         {
           signal: control.signal,
           headers: { Authorization: 'Bearer ' + (await account.getIdToken()) },

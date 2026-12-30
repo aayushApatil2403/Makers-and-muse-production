@@ -76,3 +76,9 @@ Show the six homepage choices for browsing and listing until admins configure ca
 Removed the timed portal overlay. Homepage navigation and categories can render during account and catalog loading. Other routes still wait for cart and account hydration. The original image assets and markup are unchanged. Portal layouts and notifications load on demand, and fonts load without blocking the page.
 
 Public catalog GETs skip unnecessary headers. Guest browsers can reuse products for 15 seconds and categories for 60 seconds. Signed-in requests bypass that cache. Session verification, MFA, pricing and inventory checks remain server-side. The mobile smoke test holds the product response until homepage navigation is usable.
+
+## Browser credential safeguards
+
+Firebase Admin and S3 use server-side runtime credentials. Keep private values outside the checkout and Hosting directory. Use the EC2 role and application default credentials. Never paste service account JSON or private keys into frontend settings.
+
+Vite checks the resolved public settings against scripts/browser-boundary.mjs. Browser code references individual fields. The public directory and final Hosting build are checked for credential filenames and common secret patterns. These checks supplement code review. Firebase web configuration and the public push key remain visible to browsers.
