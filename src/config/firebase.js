@@ -40,11 +40,13 @@ export function api(path, data, method = data ? 'POST' : 'GET') {
 }
 
 async function request(account, path, data, method) {
-  const headers = { 'Content-Type': 'application/json' };
-  if (account) headers.Authorization = 'Bearer ' + (await account.getIdToken());
+  const headers = data === undefined ? {} : { 'Content-Type': 'application/json' };
+  // These routes are served before authentication and return only public data.
+  const publicRead = method === 'GET' && ['/categories', '/products', '/artists'].includes(path);
+  if (account && !publicRead) headers.Authorization = 'Bearer ' + (await account.getIdToken());
   const response = await fetch(
     (local ? '' : env.VITE_API_URL) + '/api/v1/' + path.replace(/^\/+/, ''),
-    { method, headers, body: JSON.stringify(data) },
+    { method, headers, cache: publicRead && account ? 'no-store' : 'default', body: JSON.stringify(data) },
   );
   const body = await response.json().catch(() => null);
   if (!response.ok)

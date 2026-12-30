@@ -70,3 +70,9 @@ An artist account can exist before seller approval. The verification page accept
 
 ## Explore categories
 Show the six homepage choices for browsing and listing until admins configure categories. Include approved product categories in Explore. The Category button expands and collapses choices. Apply Filters keeps multiple choices in the URL and Reset removes them. Covered by desktop and mobile browser tests.
+
+## Storefront loading
+
+Removed the timed portal overlay. Homepage navigation and categories can render during account and catalog loading. Other routes still wait for cart and account hydration. The original image assets and markup are unchanged. Portal layouts and notifications load on demand, and fonts load without blocking the page.
+
+Public catalog GETs skip unnecessary headers. Guest browsers can reuse products for 15 seconds and categories for 60 seconds. Signed-in requests bypass that cache. Session verification, MFA, pricing and inventory checks remain server-side. The mobile smoke test holds the product response until homepage navigation is usable.
