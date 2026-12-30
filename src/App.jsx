@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import HomeIntro from './pages/customer/HomeIntro';
 import RouteMetadata from './components/RouteMetadata';
-import Notifications from './components/common/Notifications';
+const Notifications = React.lazy(() => import('./components/common/Notifications'));
 const FinancePage = React.lazy(() => import('./pages/admin/FinancePage'));
 const PaymentsPage = React.lazy(() => import('./pages/admin/PaymentsPage'));
 import {
@@ -9,20 +10,18 @@ import {
   Routes,
   Route,
   Navigate,
-  useLocation,
 } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { StoreProvider } from './context/StoreContext';
 import { CookieProvider } from './context/CookieContext';
 import Toast from './components/common/Toast';
 import CookieConsent from './components/common/CookieConsent';
-import BrandLoader from './components/common/BrandLoader';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 // Layouts
 import CustomerLayout from './layouts/CustomerLayout';
-import ArtistLayout from './layouts/ArtistLayout';
-import AdminLayout from './layouts/AdminLayout';
+const ArtistLayout = React.lazy(() => import('./layouts/ArtistLayout'));
+const AdminLayout = React.lazy(() => import('./layouts/AdminLayout'));
 
 // Customer Pages
 const HomePage = React.lazy(() => import('./pages/customer/HomePage'));
@@ -137,56 +136,6 @@ const LegalPolicyPage = React.lazy(
   () => import('./pages/legal/LegalPolicyPage'),
 );
 
-function getPortalFromPath(pathname) {
-  if (pathname.startsWith('/admin')) return 'admin';
-  if (pathname.startsWith('/artist')) return 'artist';
-  if (pathname.startsWith('/login') || pathname.startsWith('/signup'))
-    return 'auth';
-  return 'customer';
-}
-
-function PortalLoader() {
-  const { pathname } = useLocation();
-  const portal = getPortalFromPath(pathname);
-  const lastPortalRef = useRef(portal);
-  const [visible, setVisible] = useState(true);
-  const [exiting, setExiting] = useState(false);
-  const [durationMs, setDurationMs] = useState(1100);
-  const [loaderKey, setLoaderKey] = useState(0);
-
-  // Trigger a fresh loader whenever user switches portals (customer/auth/artist/admin)
-  useEffect(() => {
-    if (lastPortalRef.current === portal) return;
-    lastPortalRef.current = portal;
-    setDurationMs(680);
-    setExiting(false);
-    setVisible(true);
-    setLoaderKey((k) => k + 1);
-  }, [portal]);
-
-  // StrictMode-safe timer effect: whenever visible is true, always schedule exit & hide
-  useEffect(() => {
-    if (!visible) return;
-    const exitTimer = setTimeout(() => setExiting(true), durationMs);
-    const hideTimer = setTimeout(() => setVisible(false), durationMs + 460);
-
-    return () => {
-      clearTimeout(exitTimer);
-      clearTimeout(hideTimer);
-    };
-  }, [visible, loaderKey, durationMs]);
-
-  if (!visible) return null;
-  return (
-    <BrandLoader
-      key={loaderKey}
-      portal={portal}
-      exiting={exiting}
-      durationMs={durationMs}
-    />
-  );
-}
-
 export default function App() {
   return (
     <BrowserRouter>
@@ -194,7 +143,6 @@ export default function App() {
         <AuthProvider>
           <StoreProvider>
             <RouteMetadata />
-            <PortalLoader />
             <React.Suspense
               fallback={
                 <div role="status" className="p-8 text-center">
@@ -209,7 +157,11 @@ export default function App() {
 
                 {/* Customer Website & Legal Policies */}
                 <Route element={<CustomerLayout />}>
-                  <Route path="/" element={<HomePage />} />
+                  <Route path="/" element={
+                    <React.Suspense fallback={<HomeIntro />}>
+                      <HomePage />
+                    </React.Suspense>
+                  } />
                   <Route path="/explore" element={<ExplorePage />} />
                   <Route path="/product/:id/:slug?" element={<ProductDetailsPage />} />
                   <Route path="/artists" element={<ArtistsPage />} />

@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api, auth } from '../config/firebase';
 import { useAuth } from './AuthContext';
@@ -14,6 +15,7 @@ export function StoreProvider({ children }) {
 }
 
 function AccountStore({ user, children }) {
+  const { pathname } = useLocation();
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [products, setProducts] = useState([]);
@@ -158,7 +160,8 @@ function AccountStore({ user, children }) {
         <button onClick={() => location.reload()}>Reload</button>
       </main>
     );
-  if (!ready) return <main className="p-8">Loading marketplace…</main>;
+  // Only the public homepage is safe before cart and profile hydration.
+  if (!ready && pathname !== '/') return <main className="p-8">Loading marketplace…</main>;
 
   const showToast = (message, tone = 'success') => {
     setToast({ message, tone, id: Date.now() });
@@ -454,6 +457,7 @@ function AccountStore({ user, children }) {
   return (
     <StoreContext.Provider
       value={{
+        ready,
         reloadOrders,
         setConversations,
         flush: () => queue.current,

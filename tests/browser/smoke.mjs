@@ -113,6 +113,24 @@ try {
     }
     await page.close();
     console.log('PASS desktop and mobile category selection, apply and reset');
+    await visit('/');
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/v1/products', async route => {
+      await delayed;
+      await route.continue();
+    });
+    await page.goto(url + '/');
+    try {
+      await page.getByText('Loading artworks…').waitFor();
+      await page.getByRole('link', { name: 'Explore Now' }).click({ trial: true, timeout: 1000 });
+      assert.equal(await page.getByText('Featured Artworks').count(), 0);
+    } finally {
+      release();
+    }
+    await page.getByText('Featured Artworks').waitFor();
+    await page.close();
+    console.log('PASS homepage navigation available before product response');
     await visit('/signup');
     await page.getByText('Artist / Seller', { exact: true }).click();
     await page.getByText('Artist agreement', { exact: true }).click();

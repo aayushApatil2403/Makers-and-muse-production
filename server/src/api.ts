@@ -28,6 +28,7 @@ api.get('/pricing', async (_, res) => {
   res.json({ standard, express, freeAt, taxBps });
 });
 api.get('/categories', async (_, res) => {
+  res.set('Cache-Control', 'private, max-age=60, must-revalidate');
   res.json(
     (await db.doc('marketplaceSettings/categories').get()).data()?.names ?? [],
   );
@@ -66,6 +67,7 @@ api.get('/products', async (req, res) => {
     ...rows.docs.map(d => db.doc('inventory/' + d.id)),
     { fieldMask: ['available'] },
   );
+  res.set('Cache-Control', 'private, max-age=15, must-revalidate');
   res.json(
     await Promise.all(
       rows.docs.map((d, i) => showProduct({

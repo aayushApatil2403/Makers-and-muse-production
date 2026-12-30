@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router-dom';
+import HomeIntro from '../pages/customer/HomeIntro';
 import SecuritySettings from '../components/common/SecuritySettings';
 import {foreground,disable} from '../config/push';
 import Agreement from '../components/common/Agreement';
@@ -26,6 +28,7 @@ import { auth, api } from '../config/firebase';
 
 export default function ServerAuth({ context: Context, children }) {
   const [user, setUser] = useState(null);
+  const { pathname } = useLocation();
   const [stage, setStage] = useState('loading');
   const [error, setError] = useState('');
   const [otp, setOtp] = useState('');
@@ -45,7 +48,7 @@ export default function ServerAuth({ context: Context, children }) {
     foreground(user.id).then(fn=>{if(closed)fn?.();else stop=fn}).catch(()=>console.warn('Browser notifications unavailable'));
     return ()=>{closed=true;stop?.()};
   },[user?.id,pushVersion]);
-  async function refresh(account) {
+  async function refresh(account, initial = false) {
     setError('');
     if (!account) {
       registration.current = null;
@@ -54,7 +57,8 @@ export default function ServerAuth({ context: Context, children }) {
       return;
     }
     try {
-      await account.reload();
+      // Keep fresh claims for invitations and MFA. The API verifies the live account.
+      if (!initial || !account.emailVerified) await account.reload();
       if (!account.emailVerified) return setStage('email');
       const token = await account.getIdTokenResult(true);
       if (auth.currentUser?.uid !== account.uid) return;
@@ -83,7 +87,7 @@ export default function ServerAuth({ context: Context, children }) {
   }
   useEffect(() => {
     if (!auth) return;
-    return onAuthStateChanged(auth, refresh);
+    return onAuthStateChanged(auth, account => refresh(account, true));
   }, []);
   async function run(fn) {
     setBusy(true);
@@ -110,6 +114,8 @@ export default function ServerAuth({ context: Context, children }) {
         Firebase and API configuration required. See docs/FIREBASE_SETUP.md.
       </main>
     );
+  if (stage === 'loading' && pathname === '/')
+    return <main aria-busy="true" className="pt-20 overflow-hidden"><HomeIntro /></main>;
   if (stage === 'loading') return <main className="p-8">Loading account…</main>;
   if (stage !== 'ready')
     return (
